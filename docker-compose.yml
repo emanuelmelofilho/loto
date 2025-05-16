@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    container_name: lotofacil-backend
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app
+    command: sh -c "npm install && npm run dev"
+    restart: always
+
+  frontend:
+    build: ./frontend
+    container_name: lotofacil-frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    restart: always
+    depends_on:
+      - backend
