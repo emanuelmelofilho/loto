@@ -5,6 +5,8 @@ import multer from 'multer';
 import * as XLSX from 'xlsx';
 import fs from 'fs';
 
+const DB_PATH = './db.json';
+
 const app = express();
 const PORT = 5000;
 
@@ -13,13 +15,16 @@ app.use(bodyParser.json());
 const upload = multer({ dest: 'uploads/' });
 
 // Variável dinâmica para armazenar os resultados carregados
-let resultados: number[][] = [
-  [1, 2, 5, 6, 9, 10, 11, 13, 14, 16, 18, 20, 23, 24, 25],
-  [1, 4, 5, 6, 7, 9, 11, 12, 13, 15, 16, 19, 20, 23, 24],
-  [1, 4, 6, 7, 8, 9, 10, 11, 12, 14, 16, 17, 20, 23, 24],
-  [1, 2, 4, 5, 8, 10, 12, 13, 16, 17, 18, 19, 23, 24, 25],
-  [1, 2, 4, 8, 9, 11, 12, 13, 15, 16, 19, 20, 23, 24, 25]
-];
+let resultados: number[][] = carregarResultadosDoDisco();
+
+function calcularCombinacoes(n: number, k: number): number {
+  if (k > n) return 0;
+  let res = 1;
+  for (let i = 1; i <= k; i++) {
+    res *= (n - i + 1) / i;
+  }
+  return Math.round(res);
+}
 
 function combinations(arr: number[], k: number): number[][] {
   const result: number[][] = [];
@@ -67,6 +72,10 @@ function calcularRepeticoes() {
 }
 
 app.get('/estatisticas', (_req, res) => {
+  if (resultados.length === 0) {
+    return res.status(400).json({ error: 'Nenhum resultado carregado ainda.' });
+  }
+
   const frequencia = calcularFrequencia();
   const porPosicao = calcularPorPosicao();
   const repeticoes = calcularRepeticoes();
@@ -74,13 +83,29 @@ app.get('/estatisticas', (_req, res) => {
 });
 
 app.post('/desdobramentos', (req, res) => {
-  const { escolhidas } = req.body;
+  const { escolhidas, excluidas } = req.body;
 
-  if (!Array.isArray(escolhidas) || escolhidas.length !== 20) {
-    return res.status(400).json({ error: 'Escolha exatamente 20 números.' });
+  if (!Array.isArray(escolhidas) || escolhidas.length < 15 || escolhidas.length > 25) {
+    return res.status(400).json({ error: 'Escolha entre 15 e 25 números.' });
   }
 
-  const jogos = combinations(escolhidas, 15);
+  if (!Array.isArray(excluidas) || excluidas.length > 5) {
+    return res.status(400).json({ error: 'Você pode excluir no máximo 5 números.' });
+  }
+
+  const restantes = escolhidas.filter(num => !excluidas.includes(num));
+
+  if (restantes.length < 15) {
+    return res.status(400).json({ error: 'Sobram menos de 15 números após exclusões.' });
+  }
+
+  const totalCombinacoes = calcularCombinacoes(restantes.length, 15);
+
+  if (totalCombinacoes > 1000) {
+    return res.status(400).json({ error: `Essa combinação geraria ${totalCombinacoes} jogos. Tente reduzir a quantidade de números escolhidos.` });
+  }
+
+  const jogos = combinations(restantes, 15).map(jogo => jogo.sort((a, b) => a - b));
   res.json({ total: jogos.length, jogos });
 });
 
@@ -94,11 +119,14 @@ app.post('/upload-resultados', upload.single('arquivo'), (req, res) => {
 
     const linhas = data.slice(1); // remove cabeçalho
     resultados = linhas.map((linha: any) => {
-    const bolas = linha.slice(2, 17)
+      const bolas = linha.slice(2, 17)
                         .map(v => Number(v))
                         .filter(num => !isNaN(num));
       return bolas.sort((a, b) => a - b);
     });
+
+    // Salva no disco após importar
+    salvarResultadosNoDisco(resultados);
 
     fs.unlinkSync(filePath);
     res.json({ message: 'Resultados carregados com sucesso.', total: resultados.length });
@@ -106,6 +134,22 @@ app.post('/upload-resultados', upload.single('arquivo'), (req, res) => {
     res.status(500).json({ error: 'Erro ao processar a planilha.' });
   }
 });
+
+function carregarResultadosDoDisco(): number[][] {
+  if (fs.existsSync(DB_PATH)) {
+    const raw = fs.readFileSync(DB_PATH, 'utf-8');
+    try {
+      return JSON.parse(raw);
+    } catch (err) {
+      console.error('Erro ao ler db.json:', err);
+    }
+  }
+  return [];
+}
+
+function salvarResultadosNoDisco(data: number[][]) {
+  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+}
 
 app.listen(PORT, () => {
   console.log(`Backend rodando na porta ${PORT}`);
