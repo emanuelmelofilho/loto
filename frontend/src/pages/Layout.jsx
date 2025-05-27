@@ -6,6 +6,7 @@ import Estatisticas from './Estatisticas';
 import UploadResultados from './UploadResultados';
 import { FaChartBar, FaUpload, FaThList, FaBars } from 'react-icons/fa';
 import NotFound from './NotFound';
+import { MelhoresCombinacoes } from '../components/MelhoresCombinacoes';
 
 
 const Layout = () => {
@@ -55,6 +56,12 @@ const Layout = () => {
               {open && <span>Upload de Resultados</span>}
             </Link>
           </li>
+          <li>
+            <Link to="/melhores-resultados" className="flex items-center space-x-2 text-blue-700 hover:underline">
+              <FaChartBar />
+              {open && <span>Melhores Combinações</span>}
+            </Link>
+          </li>
         </ul>
       </nav>
       <main className="flex-1 p-6 overflow-auto">
@@ -63,6 +70,8 @@ const Layout = () => {
           <Route path="/desdobramentos" element={<Desdobramentos />} />
           <Route path="/estatisticas" element={<Estatisticas />} />
           <Route path="/upload-resultados" element={<UploadResultados />} />
+          <Route path="/melhores-resultados" element={<MelhoresCombinacoes />} />
+          
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -7,9 +7,26 @@ export default defineConfig({
     port: 3000,
     host: true,
     proxy: {
-      '/desdobramentos'   : 'http://lotofacil-backend:5000',
-      '/estatisticas'     : 'http://lotofacil-backend:5000',
-      '/upload-resultados': 'http://lotofacil-backend:5000'
+      '/desdobramentos': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/desdobramentos/, '/desdobramentos')
+      },
+      '/estatisticas': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/estatisticas/, '/estatisticas')
+      },
+      '/upload-resultados': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/upload-resultados/, '/upload-resultados')
+      },
+      '/melhores-combinacoes': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/melhores-combinacoes/, '/melhores-combinacoes')
+      }
     },
     fs: {
       strict: false
