@@ -17,7 +17,7 @@ export const MelhoresCombinacoes: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    axios.get('http://localhost:5000/melhores-combinacoes')
+    axios.get('/melhores-combinacoes')
       .then(res => {
         setMelhores(res.data.melhores);
         setLoading(false);
