@@ -6,6 +6,9 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
+
+    allowedHosts: ["www.appyah.com.br", "appyah.com.br"],
+
     proxy: {
       '/desdobramentos': {
         target: 'http://lotofacil-backend:5000',
@@ -31,6 +34,6 @@ export default defineConfig({
     fs: {
       strict: false
     },
-    historyApiFallback: true // ✅ Adicione esta linha!
+    historyApiFallback: true 
   }
 });
