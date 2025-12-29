@@ -29,6 +29,11 @@ export default defineConfig({
         target: 'http://lotofacil-backend:5000',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/melhores-combinacoes/, '/melhores-combinacoes')
+      },
+      '/simulador': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/simulador/, '/simulador')
       }
     },
     fs: {
