@@ -90,7 +90,8 @@ export const Carregando = ({ texto }: { texto: string }) => (
 // Jogos antigos sem origem vieram do gerador; "informada-pelo-usuario" é o legado dos jogos manuais.
 export const ehJogoManual = (origem?: string) => origem === 'manual' || origem === 'informada-pelo-usuario';
 
-export const SeloOrigem = ({ origem }: { origem?: string }) =>
-  ehJogoManual(origem)
-    ? <span className="selo bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">Manual</span>
-    : <span className="selo bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200">Gerador</span>;
+export const SeloOrigem = ({ origem }: { origem?: string }) => {
+  if (ehJogoManual(origem)) return <span className="selo bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">Manual</span>;
+  if (origem === 'fechamento') return <span className="selo bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200">Fechamento</span>;
+  return <span className="selo bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200">Gerador</span>;
+};

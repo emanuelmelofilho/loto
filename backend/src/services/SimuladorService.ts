@@ -15,9 +15,11 @@ type PerfilNumero = {
 
 export class SimuladorService {
   private readonly quantidadeConcursosBase = 10;
-  private readonly quantidadeCandidatos = 8000;
   private readonly universo = Array.from({ length: 25 }, (_, indice) => indice + 1);
   private readonly moldura = [1, 2, 3, 4, 5, 6, 10, 11, 15, 16, 20, 21, 25];
+
+  // O backtest usa menos candidatos para conseguir simular centenas de concursos em poucos segundos.
+  constructor(private readonly quantidadeCandidatos = 8000) {}
 
   gerar(resultados: ResultadoConcurso[], quantidade = 10) {
     const ordenados = [...resultados].sort((a, b) => b.concurso - a.concurso);
@@ -151,8 +153,10 @@ export class SimuladorService {
   }
 
   private selecionarPortfolio(candidatos: Candidato[], quantidade: number): Candidato[] {
-    const ordenados = [...candidatos].sort((a, b) => b.score - a.score);
-    const selecionados: Candidato[] = [];
+    const ordenados = [...candidatos]
+      .sort((a, b) => b.score - a.score)
+      .map((candidato) => ({ ...candidato, mascara: this.mascara(candidato.combinacao) }));
+    const selecionados: typeof ordenados = [];
 
     while (selecionados.length < quantidade && ordenados.length > 0) {
       let melhorIndice = 0;
@@ -160,18 +164,14 @@ export class SimuladorService {
 
       ordenados.forEach((candidato, indice) => {
         const intersecoes = selecionados.map((selecionado) =>
-          this.intersecao(candidato.combinacao, selecionado.combinacao)
+          this.contarBits(candidato.mascara & selecionado.mascara)
         );
         const maiorIntersecao = intersecoes.length ? Math.max(...intersecoes) : 0;
         const limiteIntersecao = selecionados.length < 5 ? 10 : 11;
         if (selecionados.length > 0 && maiorIntersecao > limiteIntersecao) return;
-        const repeticaoMedia = intersecoes.length
-          ? intersecoes.reduce((total, valor) => total + valor, 0) / intersecoes.length
-          : 0;
-        const usoDasDezenas = candidato.combinacao.reduce(
-          (total, numero) => total + selecionados.filter((jogo) => jogo.combinacao.includes(numero)).length,
-          0
-        );
+        // Quantas vezes as dezenas do candidato já aparecem nos selecionados = soma das interseções.
+        const usoDasDezenas = intersecoes.reduce((total, valor) => total + valor, 0);
+        const repeticaoMedia = intersecoes.length ? usoDasDezenas / intersecoes.length : 0;
         const estrategiaNova = selecionados.some(
           (selecionado) => selecionado.estrategia === candidato.estrategia
         ) ? 0 : 40;
@@ -188,11 +188,16 @@ export class SimuladorService {
       selecionados.push(ordenados.splice(melhorIndice, 1)[0]);
     }
 
-    return selecionados;
+    return selecionados.map(({ mascara, ...candidato }) => candidato);
   }
 
-  private intersecao(primeiro: number[], segundo: number[]): number {
-    const conjunto = new Set(segundo);
-    return primeiro.filter((numero) => conjunto.has(numero)).length;
+  private mascara(combinacao: number[]): number {
+    return combinacao.reduce((mascara, numero) => mascara | (1 << numero), 0);
+  }
+
+  private contarBits(valor: number): number {
+    let total = 0;
+    for (let resto = valor; resto; resto &= resto - 1) total++;
+    return total;
   }
 }

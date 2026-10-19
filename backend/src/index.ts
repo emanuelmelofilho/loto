@@ -8,8 +8,10 @@ import { UsuariosRepository } from "./repositories/UsuariosRepository";
 import { criarMiddlewareAutenticacao } from "./middlewares/autenticar";
 import { AuthService } from "./services/AuthService";
 import { AnaliseCombinacaoService } from "./services/AnaliseCombinacaoService";
+import { BacktestService } from "./services/BacktestService";
 import { DesdobramentoService } from "./services/DesdobramentoService";
 import { EstatisticasService } from "./services/EstatisticasService";
+import { FechamentoService } from "./services/FechamentoService";
 import { PlanilhaResultadosService } from "./services/PlanilhaResultadosService";
 import { ResultadosApiService } from "./services/ResultadosApiService";
 import { SimuladorService } from "./services/SimuladorService";
@@ -25,8 +27,10 @@ const usuariosRepository = new UsuariosRepository("./usuarios.json");
 const authService = new AuthService("./.auth-secret");
 const autenticar = criarMiddlewareAutenticacao(authService, usuariosRepository);
 const analiseService = new AnaliseCombinacaoService();
+const backtestService = new BacktestService();
 const desdobramentoService = new DesdobramentoService();
 const estatisticasService = new EstatisticasService();
+const fechamentoService = new FechamentoService();
 const planilhaService = new PlanilhaResultadosService();
 const resultadosApiService = new ResultadosApiService();
 const simuladorService = new SimuladorService();
@@ -34,7 +38,7 @@ const intervaloSincronizacao = 60 * 60 * 1000;
 const emailDonoJogosLegados = (process.env.EMAIL_DONO_JOGOS_LEGADOS || "emanuelmelofilho@gmail.com").toLowerCase();
 const regexEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const tamanhoMinimoSenha = 6;
-const origensValidas = ["manual", "gerador"];
+const origensValidas = ["manual", "gerador", "fechamento"];
 
 let resultados = resultadosRepository.listar();
 let sincronizacaoEmAndamento = false;
@@ -265,6 +269,36 @@ app.get("/simulador", (_req, res) => {
     return res.json(simuladorService.gerar(resultados));
   } catch (error) {
     return res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+app.get("/api/backtest", (req, res) => {
+  const concursos = Number(req.query.concursos ?? 200);
+  const jogosPorConcurso = Number(req.query.jogos ?? 10);
+  if (!Number.isInteger(concursos) || concursos < 20 || concursos > 500) {
+    return res.status(400).json({ error: "Escolha entre 20 e 500 concursos." });
+  }
+  if (!Number.isInteger(jogosPorConcurso) || jogosPorConcurso < 1 || jogosPorConcurso > 20) {
+    return res.status(400).json({ error: "Escolha entre 1 e 20 jogos por concurso." });
+  }
+
+  try {
+    return res.json(backtestService.executar(resultados, { concursos, jogosPorConcurso }));
+  } catch (error) {
+    return res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+app.post("/api/fechamento", (req, res) => {
+  const { dezenas, condicao, garantia } = req.body || {};
+  const opcoes = { dezenas: Array.isArray(dezenas) ? dezenas : [], condicao, garantia };
+  const erro = fechamentoService.validar(opcoes);
+  if (erro) return res.status(400).json({ error: erro });
+
+  try {
+    return res.json(fechamentoService.gerar(opcoes));
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
   }
 });
 

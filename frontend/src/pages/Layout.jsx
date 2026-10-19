@@ -3,12 +3,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Estatisticas from './Estatisticas';
 import { FaChartBar, FaBars, FaUserCog, FaMagic, FaHandPointer, FaSignOutAlt, FaQuestionCircle, FaTimes, FaAngleDoubleLeft } from 'react-icons/fa';
-import { FaClipboardList } from 'react-icons/fa';
+import { FaClipboardList, FaFlask, FaShieldAlt } from 'react-icons/fa';
 import NotFound from './NotFound';
 import { MelhoresCombinacoes } from '../components/MelhoresCombinacoes';
 import JogosFeitos from './JogosFeitos';
 import JogoManual from './JogoManual';
 import MinhaConta from './MinhaConta';
+import Backtest from './Backtest';
+import Fechamento from './Fechamento';
 import axios from 'axios';
 import Celebracao, { EVENTO_CELEBRAR } from '../components/Celebracao';
 import { EVENTO_USUARIO_ATUALIZADO, encerrarSessao, obterToken, obterUsuario } from '../auth';
@@ -35,6 +37,8 @@ const itensMenu = [
   { para: '/melhores-resultados', rotulo: 'Análise Geral', icone: FaChartBar },
   { para: '/estatisticas', rotulo: 'Gerador Automático', icone: FaMagic },
   { para: '/jogo-manual', rotulo: 'Jogo Manual', icone: FaHandPointer },
+  { para: '/fechamento', rotulo: 'Fechamento', icone: FaShieldAlt },
+  { para: '/backtest', rotulo: 'Backtest', icone: FaFlask },
   { para: '/jogos-feitos', rotulo: 'Jogos Feitos', icone: FaClipboardList },
   { para: '/minha-conta', rotulo: 'Meus Dados', icone: FaUserCog },
 ];
@@ -216,6 +220,8 @@ const Layout = () => {
             <Route path="/melhores-resultados" element={<MelhoresCombinacoes />} />
             <Route path="/estatisticas" element={<Estatisticas />} />
             <Route path="/jogo-manual" element={<JogoManual />} />
+            <Route path="/fechamento" element={<Fechamento />} />
+            <Route path="/backtest" element={<Backtest />} />
             <Route path="/jogos-feitos" element={<JogosFeitos />} />
             <Route path="/minha-conta" element={<MinhaConta />} />
             <Route path="*" element={<NotFound />} />
