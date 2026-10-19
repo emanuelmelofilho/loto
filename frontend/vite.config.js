@@ -15,10 +15,10 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: path => path.replace(/^\/desdobramentos/, '/desdobramentos')
       },
-      '/estatisticas': {
+      '/api': {
         target: 'http://lotofacil-backend:5000',
         changeOrigin: true,
-        rewrite: path => path.replace(/^\/estatisticas/, '/estatisticas')
+        rewrite: path => path
       },
       '/upload-resultados': {
         target: 'http://lotofacil-backend:5000',
@@ -29,6 +29,14 @@ export default defineConfig({
         target: 'http://lotofacil-backend:5000',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/melhores-combinacoes/, '/melhores-combinacoes')
+      },
+      '/debug': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true
+      },
+      '/sincronizar-resultados': {
+        target: 'http://lotofacil-backend:5000',
+        changeOrigin: true
       },
       '/simulador': {
         target: 'http://lotofacil-backend:5000',

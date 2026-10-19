@@ -1,3 +1,127 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    @apply bg-blue-600 text-white;
+  }
+}
+
+@layer components {
+  .cartao {
+    @apply bg-white rounded-2xl border border-slate-200/70 shadow-card;
+  }
+  .rotulo-secao {
+    @apply text-[11px] uppercase tracking-[0.18em] font-semibold text-blue-600;
+  }
+  .botao {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+      focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .botao-primario {
+    @apply botao bg-gradient-to-b from-blue-600 to-blue-700 text-white shadow-elevado hover:from-blue-500 hover:to-blue-700 active:scale-[0.98];
+  }
+  .botao-secundario {
+    @apply botao bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300;
+  }
+  .botao-fantasma {
+    @apply botao text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+  }
+  .campo {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition
+      placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15;
+  }
+  .selo {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+}
+
+/* Celebração de 15 pontos (6 segundos) */
+.celebracao {
+  animation: celebracao-fundo 6s ease-in-out both;
+}
+.celebracao-confete {
+  position: absolute;
+  top: -20px;
+  animation-name: celebracao-cair;
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+}
+.celebracao-fogo {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.celebracao-fogo i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  opacity: 0;
+  animation: celebracao-explodir 1.4s ease-out both;
+  animation-delay: inherit;
+}
+.celebracao-cartao {
+  animation: celebracao-entrar 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.celebracao-trofeu {
+  animation: celebracao-pular 1s ease-in-out 0.5s infinite;
+}
+.celebracao-titulo {
+  background: linear-gradient(90deg, #fde047, #ffffff, #fde047);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: celebracao-brilho 2s linear infinite;
+}
+.celebracao-bola {
+  display: inline-block;
+  animation: celebracao-entrar 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.celebracao-progresso {
+  animation: celebracao-tempo 6s linear both;
+}
+
+@keyframes celebracao-fundo {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes celebracao-cair {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--deriva), 110vh, 0) rotate(720deg); opacity: 0.8; }
+}
+@keyframes celebracao-explodir {
+  0% { transform: rotate(var(--angulo)) translateX(0); opacity: 1; }
+  100% { transform: rotate(var(--angulo)) translateX(90px); opacity: 0; }
+}
+@keyframes celebracao-entrar {
+  0% { transform: scale(0.3); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes celebracao-pular {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-12px) rotate(6deg); }
+}
+@keyframes celebracao-brilho {
+  to { background-position: 200% center; }
+}
+@keyframes celebracao-tempo {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebracao-confete, .celebracao-fogo { display: none; }
+  .celebracao-trofeu, .celebracao-titulo { animation: none; }
+}

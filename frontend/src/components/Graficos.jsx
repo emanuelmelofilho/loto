@@ -16,7 +16,7 @@ const Graficos = () => {
   const [frequencia, setFrequencia] = useState([]);
 
   useEffect(() => {
-    axios.get('/estatisticas').then(res => {
+    axios.get('/api/estatisticas').then(res => {
       const freqData = Object.entries(res.data.frequencia).map(([num, count]) => ({
         numero: num,
         frequencia: count

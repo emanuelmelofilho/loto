@@ -1,39 +1,17 @@
 // frontend/src/pages/Estatisticas.jsx
-import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState } from "react";
 import axios from "axios";
+import { FaBolt, FaCheck, FaPlus } from "react-icons/fa";
+import { Aviso, Bola, CabecalhoPagina, pad2 } from "../components/ui";
 
 const Estatisticas = () => {
-  const [frequencia, setFrequencia] = useState({});
-  const [porPosicao, setPorPosicao] = useState({});
-  const [repeticoes, setRepeticoes] = useState([]);
-  const [abaAtiva, setAbaAtiva] = useState("simulador");
-
   // ✅ vem do backend (/simulador)
   const [melhores, setMelhores] = useState([]); // [{ combinacao: number[] }]
   const [loadingMelhores, setLoadingMelhores] = useState(false);
   const [baseConcursos, setBaseConcursos] = useState([]); // concursos usados como base (últimos 15)
-
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    axios
-      .get("/estatisticas")
-      .then((res) => {
-        setFrequencia(res.data.frequencia || {});
-        setPorPosicao(res.data.porPosicao || {});
-        setRepeticoes(res.data.repeticoes || []);
-      })
-      .catch(() => {});
-  }, []);
-
-  const pad2 = (n) => String(n).padStart(2, "0");
-
-  // usa o primeiro jogo gerado pra mandar pro desdobramento
-  const apostaInteligente = useMemo(() => {
-    const first = melhores?.[0]?.combinacao;
-    return Array.isArray(first) ? [...first].sort((a, b) => a - b) : [];
-  }, [melhores]);
+  const [jogosSelecionados, setJogosSelecionados] = useState({});
+  const [salvandoJogo, setSalvandoJogo] = useState(null);
+  const [mensagemAcompanhamento, setMensagemAcompanhamento] = useState(null);
 
   // ✅ chama o backend /simulador (10 jogos pela regra)
   const gerarApostaTop15 = async () => {
@@ -52,8 +30,10 @@ const Estatisticas = () => {
 
       setMelhores(listaRaw);
       setBaseConcursos(concursos);
+      setJogosSelecionados({});
+      setMensagemAcompanhamento(null);
     } catch (e) {
-      alert(e?.response?.data?.error || "Erro ao gerar jogos no simulador");
+      setMensagemAcompanhamento({ tipo: "erro", texto: e?.response?.data?.error || "Erro ao gerar jogos no simulador" });
       setMelhores([]);
       setBaseConcursos([]);
     } finally {
@@ -61,82 +41,125 @@ const Estatisticas = () => {
     }
   };
 
-  const usarNoDesdobramento = () => {
-    if (!apostaInteligente.length) return;
-    navigate("/desdobramentos", { state: { numeros: apostaInteligente } });
+  const chaveJogo = (combinacao) => [...combinacao].sort((a, b) => a - b).join(",");
+
+  const alternarAcompanhamento = async (combinacao, indice, selecionado) => {
+    const chave = chaveJogo(combinacao);
+    if (!selecionado) {
+      const concursoBase = Number(baseConcursos[0]);
+      try {
+        await axios.delete(
+          `/api/jogos-acompanhados/${encodeURIComponent(`${concursoBase}-${[...combinacao].sort((a, b) => a - b).join("-")}`)}`
+        );
+        setJogosSelecionados((atuais) => ({ ...atuais, [chave]: false }));
+        setMensagemAcompanhamento({ tipo: "info", texto: `Jogo ${indice + 1} removido do acompanhamento.` });
+      } catch (error) {
+        setMensagemAcompanhamento({ tipo: "erro", texto: "Não foi possível remover o jogo do acompanhamento." });
+      }
+      return;
+    }
+
+    const concursoBase = Number(baseConcursos[0]);
+    if (!concursoBase) return;
+
+    setSalvandoJogo(indice);
+    setMensagemAcompanhamento(null);
+    try {
+      await axios.post("/api/jogos-acompanhados", {
+        combinacoes: [combinacao],
+        concursoBase,
+        origem: "gerador",
+      });
+      setJogosSelecionados((atuais) => ({ ...atuais, [chave]: true }));
+      setMensagemAcompanhamento({ tipo: "sucesso", texto: `Jogo ${indice + 1} salvo para o concurso ${concursoBase + 1}.` });
+    } catch (error) {
+      setMensagemAcompanhamento({ tipo: "erro", texto: error?.response?.data?.error || "Não foi possível salvar o jogo." });
+    } finally {
+      setSalvandoJogo(null);
+    }
   };
 
+  const proximoConcurso = baseConcursos[0] ? Number(baseConcursos[0]) + 1 : null;
+
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Gerador Automático</h1>
+    <div>
+      <CabecalhoPagina
+        rotulo="Simulador de aposta inteligente"
+        titulo="Gerador Automático"
+        descricao="Gera jogos a partir do comportamento dos últimos 10 concursos. Marque os que quiser acompanhar no próximo sorteio."
+        acoes={
+          <button className="botao-primario" onClick={gerarApostaTop15} disabled={loadingMelhores}>
+            <FaBolt className={loadingMelhores ? "animate-pulse" : ""} />
+            {loadingMelhores ? "Gerando..." : melhores.length ? "Gerar novamente" : "Gerar jogos"}
+          </button>
+        }
+      />
 
-      <div className="flex gap-2 mb-4">
-        <button
-          className={`px-4 py-2 rounded ${
-            abaAtiva === "simulador" ? "bg-blue-600 text-white" : "bg-gray-200"
-          }`}
-          onClick={() => setAbaAtiva("simulador")}
-        >
-          Simulador
-        </button>
-      </div>
+      {mensagemAcompanhamento && (
+        <div className="mb-5 animate-surgir">
+          <Aviso tipo={mensagemAcompanhamento.tipo}>{mensagemAcompanhamento.texto}</Aviso>
+        </div>
+      )}
 
-      {abaAtiva === "simulador" && (
-        <div className="mb-6">
-          <h2 className="text-xl font-semibold mb-2">Simulador de Aposta Inteligente</h2>
+      {melhores.length > 0 && (
+        <>
+          {proximoConcurso && (
+            <p className="mb-4 text-sm text-slate-500">
+              Base: concurso <b className="text-slate-700">{baseConcursos[0]}</b> · os jogos marcados serão conferidos no concurso{" "}
+              <b className="text-slate-700">{proximoConcurso}</b>.
+            </p>
+          )}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {melhores.map((item, idx) => {
+              const dezenas = Array.isArray(item?.combinacao) ? item.combinacao : [];
+              const ordenadas = [...dezenas].sort((a, b) => a - b);
+              const selecionado = Boolean(jogosSelecionados[chaveJogo(ordenadas)]);
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-60"
-              onClick={gerarApostaTop15}
-              disabled={loadingMelhores}
-            >
-              {loadingMelhores ? "Gerando..." : "Gerar jogos (base últimos 15 concursos)"}
-            </button>
-
-            {apostaInteligente.length > 0 && (
-              <button
-                className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-                onClick={usarNoDesdobramento}
-              >
-                Usar no Desdobramento (Jogo #1)
-              </button>
-            )}
-          </div>
-
-          {melhores.length > 0 && (
-            <div className="mt-5 grid gap-3">
-              {melhores.map((item, idx) => {
-                const dezenas = Array.isArray(item?.combinacao) ? item.combinacao : [];
-                const ordenadas = [...dezenas].sort((a, b) => a - b);
-
-                return (
-                  <div key={idx} className="border rounded-lg bg-white p-4">
-                    <div className="text-sm text-gray-700 font-medium mb-2">
-                      Jogo {String(idx + 1).padStart(2, "0")}
+              return (
+                <article
+                  key={idx}
+                  className={`cartao p-5 transition animate-surgir ${selecionado ? "ring-2 ring-blue-500/60" : ""}`}
+                  style={{ animationDelay: `${idx * 40}ms` }}
+                >
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900">Jogo {pad2(idx + 1)}</span>
+                      {Number.isFinite(item?.score) && (
+                        <span className="selo bg-slate-100 text-slate-600">score {Number(item.score).toFixed(2)}</span>
+                      )}
                     </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {ordenadas.map((n) => (
-                        <span
-                          key={`${idx}-${n}`}
-                          className="w-10 h-10 rounded-full bg-purple-700 text-white flex items-center justify-center font-bold"
-                        >
-                          {pad2(n)}
-                        </span>
-                      ))}
-                    </div>
+                    <button
+                      type="button"
+                      disabled={salvandoJogo === idx}
+                      onClick={() => alternarAcompanhamento(ordenadas, idx, !selecionado)}
+                      className={selecionado ? "botao bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 px-3 py-1.5 text-xs" : "botao-secundario px-3 py-1.5 text-xs"}
+                    >
+                      {selecionado ? <FaCheck /> : <FaPlus />}
+                      {salvandoJogo === idx ? "Salvando..." : selecionado ? "Acompanhando" : "Acompanhar próximo concurso"}
+                    </button>
                   </div>
-                );
-              })}
-            </div>
-          )}
 
-          {melhores.length === 0 && !loadingMelhores && (
-            <div className="mt-4 text-sm text-gray-600">
-              Clique em <b>Gerar 10 jogos</b> para buscar os jogos do backend.
-            </div>
-          )}
+                  <div className="flex flex-wrap gap-2">
+                    {ordenadas.map((n) => (
+                      <Bola key={`${idx}-${n}`} numero={n} variante="destaque" />
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {melhores.length === 0 && !loadingMelhores && (
+        <div className="cartao flex flex-col items-center justify-center gap-3 p-12 text-center animate-surgir">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-2xl text-violet-600">
+            <FaBolt />
+          </span>
+          <h2 className="text-lg font-semibold text-slate-900">Nenhum jogo gerado ainda</h2>
+          <p className="max-w-sm text-sm text-slate-500">
+            Clique em <b>Gerar jogos</b> para receber as sugestões do simulador.
+          </p>
         </div>
       )}
     </div>
