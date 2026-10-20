@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { FaBullseye, FaChartLine, FaClipboardCheck, FaSyncAlt, FaTrophy, FaFlagCheckered } from "react-icons/fa";
 import { CabecalhoPagina, Carregando, Indicador } from "./ui";
+import { universo, useModalidade } from "../modalidades";
 
 type Analise = {
   concurso: number;
@@ -51,8 +52,13 @@ const CartaoGrafico = ({ titulo, descricao, children, className = "" }: { titulo
   </div>
 );
 
+const FIBONACCI = [1, 2, 3, 5, 8, 13, 21, 34, 55];
+
 export const MelhoresCombinacoes: React.FC = () => {
-  const chaveBloqueioLeitura = "loto:analise-geral:bloqueado-ate";
+  const modalidade = useModalidade();
+  const { dezenasPorJogo, colunasVolante, cores } = modalidade;
+  const menorFaixa = modalidade.faixasPremio[0];
+  const chaveBloqueioLeitura = `loto:analise-geral:${modalidade.id}:bloqueado-ate`;
   const duracaoBloqueio = 5 * 60 * 1000;
   const [melhores, setMelhores] = useState<Analise[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,9 +73,10 @@ export const MelhoresCombinacoes: React.FC = () => {
   );
   const [jogosAcompanhados, setJogosAcompanhados] = useState<JogoAcompanhado[]>([]);
 
-  const dezenas = useMemo(() => Array.from({ length: 25 }, (_, i) => i + 1), []);
-  const fibSet = useMemo(() => new Set([1, 2, 3, 5, 8, 13, 21]), []);
-  const magicSet = useMemo(() => new Set([5, 6, 7, 12, 13, 14, 19, 20, 21]), []);
+  const dezenas = useMemo(() => universo(modalidade), [modalidade]);
+  const linhasVolante = Math.ceil(modalidade.totalNumeros / colunasVolante);
+  const fibSet = useMemo(() => new Set(FIBONACCI), []);
+  const magicSet = useMemo(() => new Set(modalidade.conjuntoMagico || []), [modalidade]);
 
   useEffect(() => {
     Promise.all([
@@ -159,21 +166,22 @@ export const MelhoresCombinacoes: React.FC = () => {
     return {
       melhor,
       media,
-      distanciaPremio: Math.max(0, 11 - melhor),
-      premiacao: melhor >= 11,
+      distanciaPremio: Math.max(0, menorFaixa - melhor),
+      premiacao: melhor >= menorFaixa,
     };
-  }, [jogosGerados]);
+  }, [jogosGerados, menorFaixa]);
 
   const distribuicaoAcertos = useMemo(
     () =>
-      Array.from({ length: 6 }, (_, indice) => {
-        const acertos = indice + 10;
+      // Da faixa logo abaixo da premiação até o acerto máximo (10 a 15 na Lotofácil).
+      Array.from({ length: dezenasPorJogo - menorFaixa + 2 }, (_, indice) => {
+        const acertos = indice + menorFaixa - 1;
         return {
           faixa: `${acertos} acertos`,
           jogos: jogosGerados.filter((jogo) => jogo.acertos === acertos).length,
         };
       }),
-    [jogosGerados]
+    [jogosGerados, dezenasPorJogo, menorFaixa]
   );
 
   const comparativoJogos = useMemo(
@@ -188,14 +196,14 @@ export const MelhoresCombinacoes: React.FC = () => {
 
   const desempenhoAcompanhado = useMemo(
     () =>
-      Array.from({ length: 11 }, (_, indice) => {
-        const acertos = indice + 5;
+      Array.from({ length: Math.min(dezenasPorJogo, 10) + 1 }, (_, indice) => {
+        const acertos = indice + Math.max(0, dezenasPorJogo - 10);
         return {
           faixa: `${acertos} acertos`,
           jogos: jogosAcompanhados.filter((jogo) => jogo.acertos === acertos).length,
         };
       }),
-    [jogosAcompanhados]
+    [jogosAcompanhados, dezenasPorJogo]
   );
 
   const comparativoAcompanhados = useMemo(
@@ -229,8 +237,10 @@ export const MelhoresCombinacoes: React.FC = () => {
   const grade = <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />;
   const dica = {
     contentStyle: { borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 8px 24px -8px rgba(15,23,42,.15)", fontSize: 12 },
-    cursor: { fill: "rgba(37, 99, 235, 0.06)" },
+    cursor: { fill: `${cores.principal}10` },
   };
+  const colunasAnalise = ["∑", "PAR", "IMP", "PRIMOS", "FIBON", ...(magicSet.size ? ["MAGIC"] : []), "REPET"];
+  const larguraDezena = dezenas.length > 25 ? 32 : 36;
 
   return (
     <div className="w-full">
@@ -256,20 +266,20 @@ export const MelhoresCombinacoes: React.FC = () => {
       />
 
       <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Indicador titulo="Melhor aproximação" valor={`${resumoDashboard.melhor}/15`} detalhe="melhor jogo gerado" icone={<FaTrophy />} tom="azul" />
+        <Indicador titulo="Melhor aproximação" valor={`${resumoDashboard.melhor}/${dezenasPorJogo}`} detalhe="melhor jogo gerado" icone={<FaTrophy />} tom="azul" />
         <Indicador titulo="Média dos jogos" valor={resumoDashboard.media.toFixed(1)} detalhe="acertos por jogo" icone={<FaChartLine />} tom="cinza" />
-        <Indicador titulo="Distância da premiação" valor={resumoDashboard.distanciaPremio} detalhe="acertos até a faixa de 11" icone={<FaBullseye />} tom="ambar" />
+        <Indicador titulo="Distância da premiação" valor={resumoDashboard.distanciaPremio} detalhe={`acertos até a faixa de ${menorFaixa}`} icone={<FaBullseye />} tom="ambar" />
         <Indicador
           titulo="Resultado do painel"
           valor={<span className={`text-2xl ${resumoDashboard.premiacao ? "text-emerald-600" : ""}`}>{resumoDashboard.premiacao ? "Faixa alcançada" : "Abaixo da faixa"}</span>}
-          detalhe="referência: 11 acertos"
+          detalhe={`referência: ${menorFaixa} acertos`}
           icone={<FaFlagCheckered />}
           tom={resumoDashboard.premiacao ? "verde" : "cinza"}
         />
         <Indicador
           titulo="Jogos acompanhados"
           valor={jogosAcompanhados.length}
-          detalhe={jogosAvaliados.length ? `melhor: ${melhorAcompanhado}/15` : "aguardando próximo concurso"}
+          detalhe={jogosAvaliados.length ? `melhor: ${melhorAcompanhado}/${dezenasPorJogo}` : "aguardando próximo concurso"}
           icone={<FaClipboardCheck />}
           tom="violeta"
         />
@@ -283,7 +293,7 @@ export const MelhoresCombinacoes: React.FC = () => {
               <XAxis dataKey="faixa" tick={eixo} axisLine={false} tickLine={false} />
               <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} width={32} />
               <Tooltip {...dica} />
-              <Bar dataKey="jogos" name="Jogos" fill="#2563eb" radius={[6, 6, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="jogos" name="Jogos" fill={cores.principal} radius={[6, 6, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         </CartaoGrafico>
@@ -292,7 +302,7 @@ export const MelhoresCombinacoes: React.FC = () => {
             <LineChart data={comparativoJogos}>
               {grade}
               <XAxis dataKey="jogo" tick={eixo} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="acertos" allowDecimals={false} domain={[0, 15]} tick={eixo} axisLine={false} tickLine={false} width={32} />
+              <YAxis yAxisId="acertos" allowDecimals={false} domain={[0, dezenasPorJogo]} tick={eixo} axisLine={false} tickLine={false} width={32} />
               <YAxis yAxisId="score" orientation="right" tick={eixo} axisLine={false} tickLine={false} width={40} />
               <Tooltip {...dica} cursor={{ stroke: "#cbd5e1" }} />
               <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
@@ -308,7 +318,7 @@ export const MelhoresCombinacoes: React.FC = () => {
               <XAxis dataKey="faixa" tick={eixo} axisLine={false} tickLine={false} />
               <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} width={32} />
               <Tooltip {...dica} />
-              <Bar dataKey="jogos" name="Jogos acompanhados" fill="#4f46e5" radius={[6, 6, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="jogos" name="Jogos acompanhados" fill={cores.escura} radius={[6, 6, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         </CartaoGrafico>
@@ -321,9 +331,9 @@ export const MelhoresCombinacoes: React.FC = () => {
             <BarChart data={comparativoAcompanhados}>
               {grade}
               <XAxis dataKey="aposta" tick={eixo} axisLine={false} tickLine={false} />
-              <YAxis allowDecimals={false} domain={[0, 15]} tick={eixo} axisLine={false} tickLine={false} width={32} />
+              <YAxis allowDecimals={false} domain={[0, dezenasPorJogo]} tick={eixo} axisLine={false} tickLine={false} width={32} />
               <Tooltip {...dica} />
-              <Bar dataKey="acertos" name="Acertos" fill="#7c3aed" radius={[6, 6, 0, 0]} maxBarSize={40} />
+              <Bar dataKey="acertos" name="Acertos" fill={cores.clara} radius={[6, 6, 0, 0]} maxBarSize={40} />
             </BarChart>
           </ResponsiveContainer>
         </CartaoGrafico>
@@ -339,7 +349,9 @@ export const MelhoresCombinacoes: React.FC = () => {
 
       <div className="cartao overflow-hidden">
         <div className="w-full overflow-auto">
-          <table className="min-w-[1600px] w-full border-separate border-spacing-0 text-xs">
+          <table
+            style={{ minWidth: Math.max(1600, 90 + dezenas.length * larguraDezena + colunasAnalise.length * 64) }}
+            className="w-full border-separate border-spacing-0 text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
               {/* ✅ LINHA 1 (agrupadores) */}
               <tr>
@@ -350,15 +362,15 @@ export const MelhoresCombinacoes: React.FC = () => {
                   Concurso
                 </th>
 
-                {[1, 2, 3, 4, 5].map((linha) => (
-                  <th key={linha} colSpan={5} className="border-b border-r border-slate-200 px-2 py-2 text-center font-semibold uppercase tracking-wide text-slate-600">
+                {Array.from({ length: linhasVolante }, (_, i) => i + 1).map((linha) => (
+                  <th key={linha} colSpan={colunasVolante} className="border-b border-r border-slate-200 px-2 py-2 text-center font-semibold uppercase tracking-wide text-slate-600">
                     Linha {linha}
                   </th>
                 ))}
 
                 <th
-                  colSpan={7}
-                  className="border-b border-slate-200 bg-blue-50/60 px-2 py-2 text-center font-semibold uppercase tracking-wide text-blue-700"
+                  colSpan={colunasAnalise.length}
+                  className="border-b border-slate-200 bg-marca-50/60 px-2 py-2 text-center font-semibold uppercase tracking-wide text-marca-700"
                 >
                   Análises gerais
                 </th>
@@ -367,13 +379,13 @@ export const MelhoresCombinacoes: React.FC = () => {
               {/* ✅ LINHA 2 (títulos reais) */}
               <tr>
                 {dezenas.map((d) => (
-                  <th key={d} className={`w-[36px] border-b border-slate-200 px-2 py-2 text-center font-medium tabular-nums ${d % 5 === 0 ? "border-r" : ""}`}>
+                  <th key={d} style={{ width: larguraDezena }} className={`border-b border-slate-200 px-1 py-2 text-center font-medium tabular-nums ${d % colunasVolante === 0 ? "border-r" : ""}`}>
                     {String(d).padStart(2, "0")}
                   </th>
                 ))}
 
-                {["∑", "PAR", "IMP", "PRIMOS", "FIBON", "MAGIC", "REPET"].map((titulo) => (
-                  <th key={titulo} className="w-[64px] border-b border-slate-200 bg-blue-50/60 px-2 py-2 text-center font-semibold text-blue-700">
+                {colunasAnalise.map((titulo) => (
+                  <th key={titulo} className="w-[64px] border-b border-slate-200 bg-marca-50/60 px-2 py-2 text-center font-semibold text-marca-700">
                     {titulo}
                   </th>
                 ))}
@@ -388,7 +400,7 @@ export const MelhoresCombinacoes: React.FC = () => {
                 const zebra = idx % 2 === 0 ? "bg-white" : "bg-slate-50/70";
 
                 return (
-                  <tr key={item.concurso ?? idx} className={`${zebra} hover:bg-blue-50/40`}>
+                  <tr key={item.concurso ?? idx} className={`${zebra} hover:bg-marca-50/40`}>
                     <td className={`sticky left-0 z-20 border-b border-r border-slate-100 px-2 py-2 text-center font-semibold text-slate-800 tabular-nums ${zebra}`}>
                       {item.concurso ?? "-"}
                     </td>
@@ -396,7 +408,7 @@ export const MelhoresCombinacoes: React.FC = () => {
                     {dezenas.map((d) => {
                       const hit = set.has(d);
                       return (
-                        <td key={d} className={`border-b border-slate-100 px-1 py-1.5 text-center ${d % 5 === 0 ? "border-r" : ""}`}>
+                        <td key={d} className={`border-b border-slate-100 px-1 py-1.5 text-center ${d % colunasVolante === 0 ? "border-r" : ""}`}>
                           {hit && (
                             <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-yellow-400 text-[11px] font-bold text-slate-900 tabular-nums">
                               {String(d).padStart(2, "0")}
@@ -406,7 +418,7 @@ export const MelhoresCombinacoes: React.FC = () => {
                       );
                     })}
 
-                    {[item.soma, item.pares, item.impares, item.primos, fibon, magic, item.repetidosComUltimoConcurso].map((valor, i) => (
+                    {[item.soma, item.pares, item.impares, item.primos, fibon, ...(magicSet.size ? [magic] : []), item.repetidosComUltimoConcurso].map((valor, i) => (
                       <td key={i} className="border-b border-slate-100 px-2 py-2 text-center font-medium text-slate-700 tabular-nums">
                         {valor}
                       </td>

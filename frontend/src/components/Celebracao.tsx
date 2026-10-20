@@ -1,6 +1,7 @@
 // frontend/src/components/Celebracao.tsx
 import React, { useEffect, useMemo } from 'react';
 import { Bola } from './ui';
+import { useModalidade } from '../modalidades';
 
 export const DURACAO_CELEBRACAO = 6000;
 export const EVENTO_CELEBRAR = 'celebrar-vitoria';
@@ -14,6 +15,7 @@ type Props = {
 };
 
 const Celebracao = ({ concurso, combinacao = [], aoFechar }: Props) => {
+  const modalidade = useModalidade();
   useEffect(() => {
     const temporizador = window.setTimeout(aoFechar, DURACAO_CELEBRACAO);
     const aoTeclar = (e: KeyboardEvent) => e.key === 'Escape' && aoFechar();
@@ -88,12 +90,12 @@ const Celebracao = ({ concurso, combinacao = [], aoFechar }: Props) => {
         />
       ))}
 
-      <div className="celebracao-cartao relative mx-4 max-w-lg rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-8 text-center text-white shadow-2xl ring-1 ring-white/20 sm:p-10">
+      <div className="celebracao-cartao relative mx-4 max-w-lg rounded-3xl bg-gradient-to-br from-marca-600 via-marca-700 to-marca-900 p-8 text-center text-white shadow-2xl ring-1 ring-white/20 sm:p-10">
         <div className="celebracao-trofeu mx-auto mb-4 text-7xl">🏆</div>
-        <p className="text-sm font-semibold uppercase tracking-[0.3em] text-yellow-300">15 pontos!</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.3em] text-yellow-300">{modalidade.premioMaximo}</p>
         <h2 className="celebracao-titulo mt-2 text-5xl font-extrabold tracking-tight sm:text-6xl">VOCÊ GANHOU!</h2>
-        <p className="mt-3 text-blue-100">
-          {concurso ? <>Seu jogo acertou todas as dezenas do concurso <b className="text-white">{concurso}</b>.</> : 'Seu jogo acertou todas as dezenas!'}
+        <p className="mt-3 text-marca-100">
+          {concurso ? <>Seu jogo acertou todas as dezenas do concurso <b className="text-white">{concurso}</b> da {modalidade.nome}.</> : 'Seu jogo acertou todas as dezenas!'}
         </p>
         {combinacao.length > 0 && (
           <div className="mt-6 flex flex-wrap justify-center gap-1.5">
@@ -104,7 +106,7 @@ const Celebracao = ({ concurso, combinacao = [], aoFechar }: Props) => {
             ))}
           </div>
         )}
-        <p className="mt-6 text-xs text-blue-200/80">Toque em qualquer lugar para fechar</p>
+        <p className="mt-6 text-xs text-marca-200/80">Toque em qualquer lugar para fechar</p>
         <div className="celebracao-progresso absolute inset-x-8 bottom-3 h-1 origin-left rounded-full bg-yellow-300/80" />
       </div>
     </div>

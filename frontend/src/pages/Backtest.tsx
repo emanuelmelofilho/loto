@@ -4,6 +4,7 @@ import axios from 'axios';
 import { FaFlask } from 'react-icons/fa';
 import { mensagemErro } from '../auth';
 import { Aviso, CabecalhoPagina, Carregando, Indicador } from '../components/ui';
+import { useModalidade } from '../modalidades';
 
 type Desempenho = {
   distribuicao: Record<number, number>;
@@ -25,9 +26,14 @@ type ResultadoBacktest = {
   porConcurso: { concurso: number; melhorGerador: number; melhorAleatorio: number }[];
 };
 
-const FAIXAS = [15, 14, 13, 12, 11, 10, 9];
-
 const Backtest: React.FC = () => {
+  const { dezenasPorJogo, faixasPremio } = useModalidade();
+  const menorFaixa = faixasPremio[0];
+  // Da pontuação máxima até duas abaixo da menor premiada (15 a 9 na Lotofácil).
+  const FAIXAS = Array.from(
+    { length: dezenasPorJogo - Math.max(0, menorFaixa - 2) + 1 },
+    (_, i) => dezenasPorJogo - i
+  );
   const [concursos, setConcursos] = useState(200);
   const [jogos, setJogos] = useState(10);
   const [resultado, setResultado] = useState<ResultadoBacktest | null>(null);
@@ -118,7 +124,7 @@ const Backtest: React.FC = () => {
               </thead>
               <tbody>
                 {FAIXAS.map((pontos) => (
-                  <tr key={pontos} className={`border-b border-slate-50 ${pontos >= 11 ? 'font-medium text-slate-900' : 'text-slate-500'}`}>
+                  <tr key={pontos} className={`border-b border-slate-50 ${pontos >= menorFaixa ? 'font-medium text-slate-900' : 'text-slate-500'}`}>
                     <td className="py-2 pr-4">{pontos}</td>
                     <td className="py-2 pr-4 text-right">{resultado.gerador.distribuicao[pontos] ?? 0}</td>
                     <td className="py-2 pr-4 text-right">{resultado.aleatorio.distribuicao[pontos] ?? 0}</td>
@@ -126,11 +132,11 @@ const Backtest: React.FC = () => {
                   </tr>
                 ))}
                 <tr className="font-semibold text-slate-900">
-                  <td className="pt-3 pr-4">Premiados (11+)</td>
+                  <td className="pt-3 pr-4">Premiados ({menorFaixa}+)</td>
                   <td className="pt-3 pr-4 text-right">{resultado.gerador.premiados}</td>
                   <td className="pt-3 pr-4 text-right">{resultado.aleatorio.premiados}</td>
                   <td className="pt-3 text-right">
-                    {[11, 12, 13, 14, 15]
+                    {faixasPremio
                       .reduce((total, pontos) => total + (resultado.teorico.esperado[pontos] ?? 0), 0)
                       .toLocaleString('pt-BR', { maximumFractionDigits: 1 })}
                   </td>
@@ -143,7 +149,7 @@ const Backtest: React.FC = () => {
 
       {!resultado && !carregando && (
         <div className="cartao flex flex-col items-center justify-center gap-3 p-12 text-center animate-surgir">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-2xl text-blue-600">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-marca-50 text-2xl text-marca-600">
             <FaFlask />
           </span>
           <h2 className="text-lg font-semibold text-slate-900">Seu gerador funciona melhor que o acaso?</h2>

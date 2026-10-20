@@ -3,6 +3,8 @@ import * as XLSX from "xlsx";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
 
 export class PlanilhaResultadosService {
+  constructor(private readonly dezenasPorConcurso: number) {}
+
   importar(filePath: string): ResultadoConcurso[] {
     try {
       const workbook = XLSX.readFile(filePath);
@@ -22,16 +24,16 @@ export class PlanilhaResultadosService {
     if (Array.isArray(linha)) {
       const concurso = Number(linha[0]);
       const dezenas = linha
-        .slice(2, 17)
+        .slice(2, 2 + this.dezenasPorConcurso)
         .map(Number)
         .filter((numero) => !Number.isNaN(numero))
         .sort((a, b) => a - b);
-      return concurso && dezenas.length === 15 ? { concurso, dezenas } : null;
+      return concurso && dezenas.length === this.dezenasPorConcurso ? { concurso, dezenas } : null;
     }
 
     const registro = linha as Record<string, unknown>;
     const concurso = Number(registro.concurso ?? registro.Concurso ?? registro.CONCURSO);
-    const dezenas = Array.from({ length: 15 }, (_, indice) => {
+    const dezenas = Array.from({ length: this.dezenasPorConcurso }, (_, indice) => {
       const numero = indice + 1;
       return Number(
         registro[`bola ${numero}`] ??
@@ -44,6 +46,6 @@ export class PlanilhaResultadosService {
       .filter((numero) => !Number.isNaN(numero))
       .sort((a, b) => a - b);
 
-    return concurso && dezenas.length === 15 ? { concurso, dezenas } : null;
+    return concurso && dezenas.length === this.dezenasPorConcurso ? { concurso, dezenas } : null;
   }
 }

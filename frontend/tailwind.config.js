@@ -5,9 +5,15 @@ module.exports = {
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
       },
+      // A cor da marca muda com o produto: as variáveis --marca-* ficam em index.css.
+      colors: {
+        marca: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((tom) => [tom, `rgb(var(--marca-${tom}) / <alpha-value>)`])
+        ),
+      },
       boxShadow: {
         card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.08)",
-        elevado: "0 10px 30px -10px rgba(29, 78, 216, 0.35)",
+        elevado: "0 10px 30px -10px rgb(var(--marca-700) / 0.35)",
       },
       keyframes: {
         surgir: {

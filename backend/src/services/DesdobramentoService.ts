@@ -1,23 +1,19 @@
+import { Modalidade, combinacoes } from "../modalidades";
+
 export class DesdobramentoService {
-  calcularCombinacoes(n: number, k: number): number {
-    if (k > n) return 0;
-    let resultado = 1;
-    for (let indice = 1; indice <= k; indice++) {
-      resultado *= (n - indice + 1) / indice;
-    }
-    return Math.round(resultado);
-  }
+  constructor(private readonly modalidade: Modalidade) {}
 
   gerar(escolhidas: number[], excluidas: number[]) {
+    const tamanho = this.modalidade.dezenasPorJogo;
     const restantes = escolhidas.filter((numero) => !excluidas.includes(numero));
-    const total = this.calcularCombinacoes(restantes.length, 15);
+    const total = combinacoes(restantes.length, tamanho);
     if (total > 1000) {
       throw new Error(
         `Essa combinação geraria ${total} jogos. Tente reduzir a quantidade de números escolhidos.`
       );
     }
 
-    const jogos = this.combinations(restantes, 15).map((jogo) => jogo.sort((a, b) => a - b));
+    const jogos = this.combinations(restantes, tamanho).map((jogo) => jogo.sort((a, b) => a - b));
     return { total: jogos.length, jogos };
   }
 

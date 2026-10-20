@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import fs from "fs";
+import { ehAdmin, emailConfirmado } from "../acesso";
 import { Usuario, UsuarioPublico } from "../types/Usuario";
+
+type DadosEditaveis = Partial<Omit<Usuario, "id" | "criadoEm">>;
 
 export class UsuariosRepository {
   constructor(private readonly filePath: string) {}
@@ -30,19 +33,24 @@ export class UsuariosRepository {
     return this.listar().find((usuario) => usuario.email === normalizado);
   }
 
-  criar(nome: string, email: string, senhaHash: string): Usuario {
+  buscarPorConfirmacao(confirmacaoHash: string): Usuario | undefined {
+    return this.listar().find((usuario) => usuario.confirmacaoHash === confirmacaoHash);
+  }
+
+  criar(nome: string, email: string, senhaHash: string, extras: DadosEditaveis = {}): Usuario {
     const usuario: Usuario = {
       id: crypto.randomUUID(),
       nome: nome.trim(),
       email: email.trim().toLowerCase(),
       senhaHash,
       criadoEm: new Date().toISOString(),
+      ...extras,
     };
     this.salvar([...this.listar(), usuario]);
     return usuario;
   }
 
-  atualizar(id: string, dados: Partial<Pick<Usuario, "nome" | "email" | "senhaHash">>): Usuario | undefined {
+  atualizar(id: string, dados: DadosEditaveis): Usuario | undefined {
     const usuarios = this.listar();
     const indice = usuarios.findIndex((usuario) => usuario.id === id);
     if (indice === -1) return undefined;
@@ -52,7 +60,28 @@ export class UsuariosRepository {
     return usuarios[indice];
   }
 
+  remover(id: string): void {
+    this.salvar(this.listar().filter((usuario) => usuario.id !== id));
+  }
+
+  // Apaga quem não confirmou o e-mail no prazo e devolve os removidos.
+  removerNaoConfirmadosExpirados(agora = new Date()): Usuario[] {
+    const usuarios = this.listar();
+    const expirados = usuarios.filter(
+      (usuario) => !emailConfirmado(usuario) && new Date(usuario.confirmacaoExpiraEm ?? 0) <= agora
+    );
+    if (expirados.length > 0) this.salvar(usuarios.filter((usuario) => !expirados.includes(usuario)));
+    return expirados;
+  }
+
   static publico(usuario: Usuario): UsuarioPublico {
-    return { id: usuario.id, nome: usuario.nome, email: usuario.email };
+    return {
+      id: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      admin: ehAdmin(usuario),
+      produtosSolicitados: usuario.produtosSolicitados ?? [],
+      acessoAte: usuario.acessoAte ?? {},
+    };
   }
 }

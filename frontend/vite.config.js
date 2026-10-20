@@ -18,6 +18,8 @@ export default defineConfig({
       '/api': {
         target: 'http://lotofacil-backend:5000',
         changeOrigin: true,
+        // Repassa o IP do cliente para o limite de tentativas de login/cadastro.
+        xfwd: true,
         rewrite: path => path
       },
       '/upload-resultados': {

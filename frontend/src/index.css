@@ -3,12 +3,64 @@
 @tailwind utilities;
 
 @layer base {
+  /* Azul do SimuLab fora dos produtos (login, cadastro); cada produto troca pela cor oficial da Caixa. */
+  :root {
+    --marca-50: 239 246 255;
+    --marca-100: 219 234 254;
+    --marca-200: 191 219 254;
+    --marca-300: 147 197 253;
+    --marca-400: 96 165 250;
+    --marca-500: 59 130 246;
+    --marca-600: 37 99 235;
+    --marca-700: 29 78 216;
+    --marca-800: 30 64 175;
+    --marca-900: 30 58 138;
+  }
+  /* Lotofácil: roxo #930089 */
+  [data-modalidade="lotofacil"] {
+    --marca-50: 253 242 252;
+    --marca-100: 250 229 248;
+    --marca-200: 243 196 238;
+    --marca-300: 232 149 224;
+    --marca-400: 210 91 200;
+    --marca-500: 176 42 166;
+    --marca-600: 147 0 137;
+    --marca-700: 122 0 114;
+    --marca-800: 98 0 92;
+    --marca-900: 77 0 73;
+  }
+  /* Mega-Sena: verde #209869 */
+  [data-modalidade="megasena"] {
+    --marca-50: 236 250 243;
+    --marca-100: 209 242 225;
+    --marca-200: 166 228 198;
+    --marca-300: 111 207 165;
+    --marca-400: 61 181 131;
+    --marca-500: 41 170 117;
+    --marca-600: 32 152 105;
+    --marca-700: 26 124 86;
+    --marca-800: 22 98 70;
+    --marca-900: 18 80 58;
+  }
+  /* Quina: azul-violeta #260085 */
+  [data-modalidade="quina"] {
+    --marca-50: 241 239 255;
+    --marca-100: 227 222 252;
+    --marca-200: 200 189 248;
+    --marca-300: 165 147 241;
+    --marca-400: 106 79 214;
+    --marca-500: 61 31 176;
+    --marca-600: 38 0 133;
+    --marca-700: 31 0 110;
+    --marca-800: 25 0 88;
+    --marca-900: 19 0 69;
+  }
   body {
     @apply bg-slate-50 text-slate-800 antialiased;
     font-feature-settings: "cv11", "ss01";
   }
   ::selection {
-    @apply bg-blue-600 text-white;
+    @apply bg-marca-600 text-white;
   }
 }
 
@@ -17,14 +69,14 @@
     @apply bg-white rounded-2xl border border-slate-200/70 shadow-card;
   }
   .rotulo-secao {
-    @apply text-[11px] uppercase tracking-[0.18em] font-semibold text-blue-600;
+    @apply text-[11px] uppercase tracking-[0.18em] font-semibold text-marca-600;
   }
   .botao {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
-      focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50;
+      focus:outline-none focus-visible:ring-4 focus-visible:ring-marca-500/30 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .botao-primario {
-    @apply botao bg-gradient-to-b from-blue-600 to-blue-700 text-white shadow-elevado hover:from-blue-500 hover:to-blue-700 active:scale-[0.98];
+    @apply botao bg-gradient-to-b from-marca-600 to-marca-700 text-white shadow-elevado hover:from-marca-500 hover:to-marca-700 active:scale-[0.98];
   }
   .botao-secundario {
     @apply botao bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300;
@@ -34,7 +86,7 @@
   }
   .campo {
     @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition
-      placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15;
+      placeholder:text-slate-400 focus:border-marca-500 focus:outline-none focus:ring-4 focus:ring-marca-500/15;
   }
   .selo {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;

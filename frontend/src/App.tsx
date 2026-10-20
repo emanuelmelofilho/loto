@@ -4,6 +4,10 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Layout from './pages/Layout';
 import Login from './pages/Login';
 import Cadastro from './pages/Cadastro';
+import SelecaoProduto from './pages/SelecaoProduto';
+import ConfirmarEmail from './pages/ConfirmarEmail';
+import Assinatura from './pages/Assinatura';
+import Admin from './pages/Admin';
 import { obterToken } from './auth';
 
 const SomenteVisitante = ({ children }: { children: React.ReactElement }) =>
@@ -15,7 +19,11 @@ function App() {
       <Routes>
         <Route path="/login" element={<SomenteVisitante><Login /></SomenteVisitante>} />
         <Route path="/cadastro" element={<SomenteVisitante><Cadastro /></SomenteVisitante>} />
-        <Route path="/*" element={<Layout />} />
+        <Route path="/confirmar-email" element={<ConfirmarEmail />} />
+        <Route path="/" element={<SelecaoProduto />} />
+        <Route path="/assinatura" element={<Assinatura />} />
+        <Route path="/admin" element={<Admin />} />
+        <Route path="/:modalidade/*" element={<Layout />} />
       </Routes>
     </Router>
   );

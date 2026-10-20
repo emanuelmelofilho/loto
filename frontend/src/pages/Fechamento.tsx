@@ -4,6 +4,8 @@ import axios from 'axios';
 import { FaEraser, FaSave, FaShieldAlt } from 'react-icons/fa';
 import { mensagemErro } from '../auth';
 import { Aviso, Bola, CabecalhoPagina, Carregando, Indicador, pad2 } from '../components/ui';
+import Volante from '../components/Volante';
+import { useModalidade } from '../modalidades';
 
 type ResultadoFechamento = {
   dezenas: number[];
@@ -15,15 +17,16 @@ type ResultadoFechamento = {
   jogos: number[][];
 };
 
-const MIN_DEZENAS = 16;
-const MAX_DEZENAS = 20;
-const dezenas = Array.from({ length: 25 }, (_, i) => i + 1);
 const formatarChance = (p: number) => `1 em ${Math.round(1 / p).toLocaleString('pt-BR')}`;
 
 const Fechamento: React.FC = () => {
+  const modalidade = useModalidade();
+  const { dezenasPorJogo, faixasPremio } = modalidade;
+  const { minDezenas: MIN_DEZENAS, maxDezenas: MAX_DEZENAS } = modalidade.fechamento;
   const [selecionadas, setSelecionadas] = useState<number[]>([]);
-  const [garantia, setGarantia] = useState(14);
-  const [condicao, setCondicao] = useState(15);
+  // Padrão: garantir a segunda maior faixa (14 na Lotofácil) se todas as sorteadas estiverem nas dezenas.
+  const [garantia, setGarantia] = useState(faixasPremio[faixasPremio.length - 2]);
+  const [condicao, setCondicao] = useState(dezenasPorJogo);
   const [resultado, setResultado] = useState<ResultadoFechamento | null>(null);
   const [calculando, setCalculando] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -94,7 +97,7 @@ const Fechamento: React.FC = () => {
       <CabecalhoPagina
         rotulo="Desdobramento com garantia"
         titulo="Fechamento"
-        descricao="Escolha de 16 a 20 dezenas e uma garantia. O sistema monta o menor conjunto de jogos que encontrar que assegura a pontuação, se a condição for atendida."
+        descricao={`Escolha de ${MIN_DEZENAS} a ${MAX_DEZENAS} dezenas e uma garantia. O sistema monta o menor conjunto de jogos que encontrar que assegura a pontuação, se a condição for atendida.`}
       />
 
       {mensagem && <div className="mb-5 animate-surgir"><Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso></div>}
@@ -116,28 +119,7 @@ const Fechamento: React.FC = () => {
             </button>
           </div>
 
-          <div className="mx-auto grid max-w-md grid-cols-5 gap-2.5 sm:gap-3">
-            {dezenas.map((numero) => {
-              const marcada = selecionadas.includes(numero);
-              const bloqueada = !marcada && selecionadas.length >= MAX_DEZENAS;
-              return (
-                <button
-                  key={numero}
-                  type="button"
-                  onClick={() => alternar(numero)}
-                  disabled={bloqueada}
-                  aria-pressed={marcada}
-                  className={`aspect-square rounded-2xl text-lg font-bold tabular-nums transition duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 ${
-                    marcada
-                      ? 'scale-[1.03] bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-elevado'
-                      : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-amber-50 hover:text-amber-700 hover:ring-amber-300'
-                  } ${bloqueada ? 'cursor-not-allowed opacity-40' : ''}`}
-                >
-                  {pad2(numero)}
-                </button>
-              );
-            })}
-          </div>
+          <Volante marcadas={selecionadas} limite={MAX_DEZENAS} aoAlternar={alternar} cor="ambar" />
           <p className="mx-auto mt-4 max-w-md text-sm text-slate-600">
             <b>{selecionadas.length}</b> dezenas marcadas
             {!quantidadeValida && selecionadas.length > 0 && (
@@ -152,12 +134,12 @@ const Fechamento: React.FC = () => {
             <p className="mb-4 text-xs text-slate-500">O que você quer garantir e em qual situação.</p>
             <label className="mb-1 block text-sm font-medium text-slate-700">Garantir pelo menos</label>
             <select className="campo mb-4" value={garantia} onChange={(e) => alterarGarantia(Number(e.target.value))}>
-              {[11, 12, 13, 14, 15].map((valor) => <option key={valor} value={valor}>{valor} pontos</option>)}
+              {faixasPremio.map((valor) => <option key={valor} value={valor}>{valor} pontos</option>)}
             </select>
             <label className="mb-1 block text-sm font-medium text-slate-700">Se acertar dentro das minhas dezenas</label>
             <select className="campo" value={condicao} onChange={(e) => { setCondicao(Number(e.target.value)); setResultado(null); }}>
-              {Array.from({ length: 16 - garantia }, (_, i) => garantia + i).map((valor) => (
-                <option key={valor} value={valor}>{valor} das 15 sorteadas</option>
+              {Array.from({ length: dezenasPorJogo + 1 - garantia }, (_, i) => garantia + i).map((valor) => (
+                <option key={valor} value={valor}>{valor} das {dezenasPorJogo} sorteadas</option>
               ))}
             </select>
             <button type="button" onClick={calcular} disabled={!quantidadeValida || calculando} className="botao-primario mt-5 w-full py-3">

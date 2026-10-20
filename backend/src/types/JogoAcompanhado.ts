@@ -1,5 +1,8 @@
+import { IdModalidade } from "../modalidades";
+
 export type JogoAcompanhado = {
   id: string;
+  modalidade?: IdModalidade;
   usuarioId?: string;
   combinacao: number[];
   concursoBase: number;

@@ -1,3 +1,5 @@
+import { Modalidade, combinacoes } from "../modalidades";
+
 type OpcoesFechamento = {
   dezenas: number[];
   condicao: number;
@@ -6,32 +8,37 @@ type OpcoesFechamento = {
 
 // Acima disso o cálculo passa de alguns segundos; o limite é sobre pares (jogo candidato × cenário).
 const LIMITE_OPERACOES = 300_000_000;
-const MIN_DEZENAS = 16;
-const MAX_DEZENAS = 20;
+// As máscaras usam um bit por dezena escolhida e a tabela de bits tem 2^20 posições.
+const MAX_BITS = 20;
 
 /**
  * Fechamento com garantia: escolhe o menor número de jogos (busca gulosa) tal que,
- * se pelo menos `condicao` das 15 sorteadas estiverem entre as `dezenas` escolhidas,
+ * se pelo menos `condicao` das sorteadas estiverem entre as `dezenas` escolhidas,
  * algum jogo faz no mínimo `garantia` pontos.
  */
 export class FechamentoService {
   private bitsLigados?: Uint8Array;
 
+  constructor(private readonly modalidade: Modalidade) {}
+
   validar({ dezenas, condicao, garantia }: OpcoesFechamento): string | null {
+    const { totalNumeros, dezenasPorJogo, faixasPremio, fechamento } = this.modalidade;
+    const minimaGarantia = faixasPremio[0];
+    const maxDezenas = Math.min(fechamento.maxDezenas, MAX_BITS);
     const n = dezenas.length;
-    if (new Set(dezenas).size !== n || dezenas.some((d) => !Number.isInteger(d) || d < 1 || d > 25)) {
-      return "As dezenas devem ser números diferentes entre 1 e 25.";
+    if (new Set(dezenas).size !== n || dezenas.some((d) => !Number.isInteger(d) || d < 1 || d > totalNumeros)) {
+      return `As dezenas devem ser números diferentes entre 1 e ${totalNumeros}.`;
     }
-    if (n < MIN_DEZENAS || n > MAX_DEZENAS) {
-      return `Escolha entre ${MIN_DEZENAS} e ${MAX_DEZENAS} dezenas.`;
+    if (n < fechamento.minDezenas || n > maxDezenas) {
+      return `Escolha entre ${fechamento.minDezenas} e ${maxDezenas} dezenas.`;
     }
-    if (!Number.isInteger(garantia) || garantia < 11 || garantia > 15) {
-      return "A garantia deve ser entre 11 e 15 pontos.";
+    if (!Number.isInteger(garantia) || garantia < minimaGarantia || garantia > dezenasPorJogo) {
+      return `A garantia deve ser entre ${minimaGarantia} e ${dezenasPorJogo} pontos.`;
     }
-    if (!Number.isInteger(condicao) || condicao < garantia || condicao > 15) {
-      return "A condição deve ficar entre a garantia e 15 acertos.";
+    if (!Number.isInteger(condicao) || condicao < garantia || condicao > dezenasPorJogo) {
+      return `A condição deve ficar entre a garantia e ${dezenasPorJogo} acertos.`;
     }
-    const operacoes = this.combinacoes(n, 15) * this.combinacoes(n, condicao);
+    const operacoes = combinacoes(n, dezenasPorJogo) * combinacoes(n, condicao);
     if (operacoes > LIMITE_OPERACOES) {
       return "Essa combinação é pesada demais para calcular. Reduza as dezenas ou aumente a condição.";
     }
@@ -44,7 +51,7 @@ export class FechamentoService {
     const popcount = this.tabelaBits();
 
     // Cada jogo e cada cenário vira uma máscara de bits sobre as n dezenas escolhidas.
-    const candidatos = this.mascaras(n, 15);
+    const candidatos = this.mascaras(n, this.modalidade.dezenasPorJogo);
     const cenarios = this.mascaras(n, condicao);
     const cobre = (jogo: number, cenario: number) => popcount[jogo & cenario] >= garantia;
 
@@ -82,18 +89,19 @@ export class FechamentoService {
       condicao,
       garantia,
       totalJogos: jogos.length,
-      desdobramentoCompleto: this.combinacoes(n, 15),
+      desdobramentoCompleto: combinacoes(n, this.modalidade.dezenasPorJogo),
       probabilidadeCondicao: this.probabilidadeCondicao(n, condicao),
       jogos,
     };
   }
 
-  // Chance de pelo menos `condicao` das 15 sorteadas caírem dentro das n dezenas escolhidas.
+  // Chance de pelo menos `condicao` das sorteadas caírem dentro das n dezenas escolhidas.
   private probabilidadeCondicao(n: number, condicao: number): number {
-    const total = this.combinacoes(25, 15);
+    const { totalNumeros, dezenasPorJogo } = this.modalidade;
+    const total = combinacoes(totalNumeros, dezenasPorJogo);
     let favoraveis = 0;
-    for (let j = condicao; j <= Math.min(15, n); j++) {
-      favoraveis += this.combinacoes(n, j) * this.combinacoes(25 - n, 15 - j);
+    for (let j = condicao; j <= Math.min(dezenasPorJogo, n); j++) {
+      favoraveis += combinacoes(n, j) * combinacoes(totalNumeros - n, dezenasPorJogo - j);
     }
     return favoraveis / total;
   }
@@ -113,17 +121,10 @@ export class FechamentoService {
 
   private tabelaBits(): Uint8Array {
     if (!this.bitsLigados) {
-      const tabela = new Uint8Array(1 << MAX_DEZENAS);
+      const tabela = new Uint8Array(1 << MAX_BITS);
       for (let i = 1; i < tabela.length; i++) tabela[i] = tabela[i >> 1] + (i & 1);
       this.bitsLigados = tabela;
     }
     return this.bitsLigados;
-  }
-
-  private combinacoes(n: number, k: number): number {
-    if (k < 0 || k > n) return 0;
-    let resultado = 1;
-    for (let indice = 1; indice <= k; indice++) resultado = (resultado * (n - k + indice)) / indice;
-    return Math.round(resultado);
   }
 }

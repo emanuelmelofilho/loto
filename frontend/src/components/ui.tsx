@@ -29,8 +29,8 @@ type BolaProps = {
 };
 
 const estilosBola = {
-  padrao: 'bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-700/30',
-  destaque: 'bg-gradient-to-br from-violet-500 to-purple-700 text-white shadow-sm shadow-purple-700/30',
+  padrao: 'bg-gradient-to-br from-marca-500 to-marca-700 text-white shadow-sm shadow-marca-700/30',
+  destaque: 'bg-gradient-to-br from-marca-700 to-marca-900 text-white shadow-sm shadow-marca-900/30',
   acerto: 'bg-gradient-to-br from-emerald-400 to-green-600 text-white shadow-sm shadow-green-700/30',
   neutra: 'bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200',
 };
@@ -53,7 +53,7 @@ type IndicadorProps = {
 };
 
 const tons = {
-  azul: 'bg-blue-50 text-blue-700',
+  azul: 'bg-marca-50 text-marca-700',
   ambar: 'bg-amber-50 text-amber-600',
   verde: 'bg-emerald-50 text-emerald-600',
   violeta: 'bg-violet-50 text-violet-600',
@@ -75,14 +75,14 @@ export const Aviso = ({ tipo, children }: { tipo: 'sucesso' | 'erro' | 'info'; c
   const estilos = {
     sucesso: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
     erro: 'bg-red-50 text-red-700 ring-red-200',
-    info: 'bg-blue-50 text-blue-800 ring-blue-200',
+    info: 'bg-marca-50 text-marca-800 ring-marca-200',
   };
   return <div className={`rounded-xl px-4 py-3 text-sm ring-1 ring-inset ${estilos[tipo]}`}>{children}</div>;
 };
 
 export const Carregando = ({ texto }: { texto: string }) => (
   <div className="flex items-center gap-3 text-sm text-slate-500">
-    <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-marca-600 border-t-transparent" />
     {texto}
   </div>
 );
@@ -91,7 +91,7 @@ export const Carregando = ({ texto }: { texto: string }) => (
 export const ehJogoManual = (origem?: string) => origem === 'manual' || origem === 'informada-pelo-usuario';
 
 export const SeloOrigem = ({ origem }: { origem?: string }) => {
-  if (ehJogoManual(origem)) return <span className="selo bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">Manual</span>;
+  if (ehJogoManual(origem)) return <span className="selo bg-marca-50 text-marca-700 ring-1 ring-inset ring-marca-200">Manual</span>;
   if (origem === 'fechamento') return <span className="selo bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200">Fechamento</span>;
   return <span className="selo bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200">Gerador</span>;
 };

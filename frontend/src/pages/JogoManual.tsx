@@ -5,6 +5,8 @@ import axios from 'axios';
 import { FaDice, FaEraser, FaPlus, FaRandom, FaSave, FaTrashAlt } from 'react-icons/fa';
 import { mensagemErro } from '../auth';
 import { Aviso, Bola, CabecalhoPagina, Carregando, SeloOrigem, ehJogoManual, pad2 } from '../components/ui';
+import Volante from '../components/Volante';
+import { ehPrimo, moldura, universo, useModalidade } from '../modalidades';
 
 type JogoAcompanhado = {
   id: string;
@@ -13,10 +15,6 @@ type JogoAcompanhado = {
   origem?: string;
 };
 
-const TOTAL_DEZENAS = 15;
-const dezenas = Array.from({ length: 25 }, (_, i) => i + 1);
-const primos = new Set([2, 3, 5, 7, 11, 13, 17, 19, 23]);
-const moldura = new Set([1, 2, 3, 4, 5, 6, 10, 11, 15, 16, 20, 21, 22, 23, 24, 25]);
 const chaveJogo = (combinacao: number[]) => [...combinacao].sort((a, b) => a - b).join(',');
 
 const sortear = (quantidade: number, disponiveis: number[]) => {
@@ -28,7 +26,13 @@ const sortear = (quantidade: number, disponiveis: number[]) => {
   return pool.slice(0, quantidade);
 };
 
+const formatarFaixa = ([minimo, maximo]: [number, number]) => (minimo === maximo ? `${minimo}` : `${minimo} a ${maximo}`);
+
 const JogoManual: React.FC = () => {
+  const modalidade = useModalidade();
+  const TOTAL_DEZENAS = modalidade.dezenasPorJogo;
+  const dezenas = useMemo(() => universo(modalidade), [modalidade]);
+  const dezenasMoldura = useMemo(() => new Set(moldura(modalidade)), [modalidade]);
   const [carregando, setCarregando] = useState(true);
   const [concursoBase, setConcursoBase] = useState<number | null>(null);
   const [ultimasDezenas, setUltimasDezenas] = useState<number[]>([]);
@@ -64,11 +68,11 @@ const JogoManual: React.FC = () => {
       pares,
       impares: selecionadas.length - pares,
       soma: selecionadas.reduce((total, n) => total + n, 0),
-      primos: selecionadas.filter((n) => primos.has(n)).length,
-      moldura: selecionadas.filter((n) => moldura.has(n)).length,
+      primos: selecionadas.filter(ehPrimo).length,
+      moldura: selecionadas.filter((n) => dezenasMoldura.has(n)).length,
       repetidas: selecionadas.filter((n) => ultimas.has(n)).length,
     };
-  }, [selecionadas, ultimasDezenas]);
+  }, [selecionadas, ultimasDezenas, dezenasMoldura]);
 
   const alternar = (numero: number) => {
     setMensagem(null);
@@ -129,12 +133,13 @@ const JogoManual: React.FC = () => {
 
   if (carregando) return <Carregando texto="Carregando volante..." />;
 
+  const { referencias } = modalidade;
   const metricas = [
-    { rotulo: 'Pares / Ímpares', valor: `${analise.pares} / ${analise.impares}`, ideal: '7/8 ou 8/7' },
-    { rotulo: 'Soma', valor: analise.soma, ideal: '180 a 210' },
-    { rotulo: 'Primos', valor: analise.primos, ideal: '4 a 6' },
-    { rotulo: 'Moldura', valor: analise.moldura, ideal: '9 a 11' },
-    { rotulo: `Repetidas do ${concursoBase ?? 'último'}`, valor: analise.repetidas, ideal: '8 a 10' },
+    { rotulo: 'Pares / Ímpares', valor: `${analise.pares} / ${analise.impares}`, ideal: `${formatarFaixa(referencias.pares)} pares` },
+    { rotulo: 'Soma', valor: analise.soma, ideal: formatarFaixa(referencias.soma) },
+    { rotulo: 'Primos', valor: analise.primos, ideal: formatarFaixa(referencias.primos) },
+    { rotulo: 'Moldura', valor: analise.moldura, ideal: formatarFaixa(referencias.moldura) },
+    { rotulo: `Repetidas do ${concursoBase ?? 'último'}`, valor: analise.repetidas, ideal: formatarFaixa(referencias.repetidos) },
   ];
 
   return (
@@ -144,12 +149,12 @@ const JogoManual: React.FC = () => {
         titulo="Jogo Manual"
         descricao={
           proximoConcurso
-            ? <>Escolha 15 dezenas no volante. Os jogos salvos serão conferidos automaticamente no concurso <b className="text-slate-700">{proximoConcurso}</b>.</>
-            : 'Escolha 15 dezenas no volante.'
+            ? <>Escolha {TOTAL_DEZENAS} dezenas no volante. Os jogos salvos serão conferidos automaticamente no concurso <b className="text-slate-700">{proximoConcurso}</b>.</>
+            : `Escolha ${TOTAL_DEZENAS} dezenas no volante.`
         }
         acoes={proximoConcurso && (
-          <span className="selo bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 py-1.5 px-3">
-            <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" /> Próximo concurso: {proximoConcurso}
+          <span className="selo bg-marca-50 text-marca-700 ring-1 ring-inset ring-marca-200 py-1.5 px-3">
+            <span className="h-2 w-2 rounded-full bg-marca-600 animate-pulse" /> Próximo concurso: {proximoConcurso}
           </span>
         )}
       />
@@ -176,28 +181,7 @@ const JogoManual: React.FC = () => {
             </div>
           </div>
 
-          <div className="mx-auto grid max-w-md grid-cols-5 gap-2.5 sm:gap-3">
-            {dezenas.map((numero) => {
-              const marcada = selecionadas.includes(numero);
-              const bloqueada = !marcada && completo;
-              return (
-                <button
-                  key={numero}
-                  type="button"
-                  onClick={() => alternar(numero)}
-                  disabled={bloqueada}
-                  aria-pressed={marcada}
-                  className={`aspect-square rounded-2xl text-lg font-bold tabular-nums transition duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 ${
-                    marcada
-                      ? 'scale-[1.03] bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-elevado'
-                      : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:ring-blue-300'
-                  } ${bloqueada ? 'cursor-not-allowed opacity-40 hover:bg-slate-50 hover:text-slate-600 hover:ring-slate-200' : ''}`}
-                >
-                  {pad2(numero)}
-                </button>
-              );
-            })}
-          </div>
+          <Volante marcadas={selecionadas} limite={TOTAL_DEZENAS} aoAlternar={alternar} />
 
           <div className="mx-auto mt-6 max-w-md">
             <div className="mb-2 flex items-center justify-between text-sm">
@@ -206,7 +190,7 @@ const JogoManual: React.FC = () => {
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-100">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${completo ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                className={`h-full rounded-full transition-all duration-300 ${completo ? 'bg-emerald-500' : 'bg-marca-600'}`}
                 style={{ width: `${(selecionadas.length / TOTAL_DEZENAS) * 100}%` }}
               />
             </div>
@@ -219,7 +203,7 @@ const JogoManual: React.FC = () => {
         <aside className="space-y-6">
           <section className="cartao p-5 animate-surgir">
             <h2 className="font-semibold text-slate-900">Raio-X do jogo</h2>
-            <p className="mb-4 text-xs text-slate-500">Referências comuns nos resultados da Lotofácil.</p>
+            <p className="mb-4 text-xs text-slate-500">Referências comuns nos resultados da {modalidade.nome}.</p>
             <dl className="divide-y divide-slate-100">
               {metricas.map((metrica) => (
                 <div key={metrica.rotulo} className="flex items-center justify-between py-2.5">
@@ -240,7 +224,7 @@ const JogoManual: React.FC = () => {
             </div>
             {rascunhos.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-400">
-                Complete 15 dezenas e adicione o jogo aqui.
+                Complete {TOTAL_DEZENAS} dezenas e adicione o jogo aqui.
               </p>
             ) : (
               <ul className="space-y-3">
@@ -282,7 +266,7 @@ const JogoManual: React.FC = () => {
             <h2 className="text-lg font-semibold text-slate-900">Acompanhando no concurso {proximoConcurso}</h2>
             <p className="text-xs text-slate-500">Todos os jogos salvos para o próximo sorteio, manuais e gerados.</p>
           </div>
-          <Link to="/jogos-feitos" className="text-sm font-medium text-blue-600 hover:text-blue-700">Ver histórico completo →</Link>
+          <Link to={`/${modalidade.id}/jogos-feitos`} className="text-sm font-medium text-marca-600 hover:text-marca-700">Ver histórico completo →</Link>
         </div>
         {salvosDoProximo.length === 0 ? (
           <div className="cartao p-6 text-center text-sm text-slate-500">Nenhum jogo salvo para o próximo concurso ainda.</div>

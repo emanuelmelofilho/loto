@@ -43,7 +43,7 @@ const Login = () => {
           {enviando ? 'Entrando...' : 'Entrar'}
         </button>
         <p className="mt-6 text-sm text-center text-slate-500">
-          Não tem conta? <Link to="/cadastro" className="font-semibold text-blue-600 hover:text-blue-700">Cadastre-se</Link>
+          Não tem conta? <Link to="/cadastro" className="font-semibold text-marca-600 hover:text-marca-700">Cadastre-se</Link>
         </p>
       </form>
     </TelaAutenticacao>

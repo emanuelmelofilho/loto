@@ -1,0 +1,219 @@
+// frontend/src/pages/Admin.tsx
+import React, { useEffect, useMemo, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import axios from 'axios';
+import { FaCheckCircle, FaClock, FaMoneyBillWave, FaUsers } from 'react-icons/fa';
+import PaginaConta from '../components/PaginaConta';
+import { Aviso, CabecalhoPagina, Carregando, Indicador } from '../components/ui';
+import { Usuario, mensagemErro } from '../auth';
+import { formatarDataHora, formatarReais, useUsuarioAtualizado } from '../assinatura';
+import { IdModalidade, MODALIDADES } from '../modalidades';
+
+type Pagamento = { id: string; produtos: IdModalidade[]; valor: number; registradoEm: string };
+type UsuarioAdmin = Usuario & {
+  criadoEm: string;
+  emailConfirmado: boolean;
+  valorMensal: number;
+  emDia: boolean;
+  pagamentos: Pagamento[];
+};
+type Filtro = 'todos' | 'pendentes' | 'emDia';
+
+const filtros: { valor: Filtro; rotulo: string }[] = [
+  { valor: 'todos', rotulo: 'Todos' },
+  { valor: 'pendentes', rotulo: 'Pagamento pendente' },
+  { valor: 'emDia', rotulo: 'Em dia' },
+];
+
+const Admin = () => {
+  const eu = useUsuarioAtualizado();
+  const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [processando, setProcessando] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const [mensagem, setMensagem] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
+
+  const carregar = () =>
+    axios.get('/api/admin/usuarios')
+      .then(({ data }) => setUsuarios(data.usuarios || []))
+      .catch((erro) => setMensagem({ tipo: 'erro', texto: mensagemErro(erro, 'Não foi possível carregar os usuários.') }))
+      .finally(() => setCarregando(false));
+
+  useEffect(() => {
+    carregar();
+  }, []);
+
+  // Contas de administrador e cadastros ainda não confirmados não entram na cobrança.
+  const clientes = usuarios.filter((u) => !u.admin && u.emailConfirmado);
+  const inicioDoMes = useMemo(() => {
+    const agora = new Date();
+    return new Date(agora.getFullYear(), agora.getMonth(), 1);
+  }, []);
+  const recebidoNoMes = clientes
+    .flatMap((u) => u.pagamentos)
+    .filter((p) => new Date(p.registradoEm) >= inicioDoMes)
+    .reduce((total, p) => total + p.valor, 0);
+
+  const visiveis = usuarios.filter((u) =>
+    filtro === 'todos' ? true : filtro === 'emDia' ? u.emDia : !u.admin && u.emailConfirmado && !u.emDia
+  );
+
+  const registrarPagamento = async (usuario: UsuarioAdmin) => {
+    const nomes = usuario.produtosSolicitados.map((p) => MODALIDADES[p].nome).join(', ');
+    if (!window.confirm(`Registrar pagamento de ${formatarReais(usuario.valorMensal)} de ${usuario.nome} (${nomes})?`)) return;
+    setProcessando(usuario.id);
+    setMensagem(null);
+    try {
+      await axios.post(`/api/admin/usuarios/${usuario.id}/pagamentos`, {});
+      await carregar();
+      setMensagem({ tipo: 'sucesso', texto: `Pagamento de ${usuario.nome} registrado e acesso liberado.` });
+    } catch (erro) {
+      setMensagem({ tipo: 'erro', texto: mensagemErro(erro, 'Não foi possível registrar o pagamento.') });
+    } finally {
+      setProcessando(null);
+    }
+  };
+
+  const revogar = async (usuario: UsuarioAdmin) => {
+    if (!window.confirm(`Revogar todo o acesso de ${usuario.nome}?`)) return;
+    setProcessando(usuario.id);
+    try {
+      await axios.delete(`/api/admin/usuarios/${usuario.id}/acesso`);
+      await carregar();
+      setMensagem({ tipo: 'sucesso', texto: `Acesso de ${usuario.nome} revogado.` });
+    } catch (erro) {
+      setMensagem({ tipo: 'erro', texto: mensagemErro(erro, 'Não foi possível revogar o acesso.') });
+    } finally {
+      setProcessando(null);
+    }
+  };
+
+  // `admin` só fica false depois que o servidor responde; antes disso pode estar ausente.
+  if (eu?.admin === false) return <Navigate to="/" replace />;
+
+  return (
+    <PaginaConta usuario={eu}>
+      <CabecalhoPagina
+        rotulo="Administração"
+        titulo="Usuários e pagamentos"
+        descricao="Confira os Pix recebidos (o cliente coloca o e-mail na mensagem) e registre o pagamento para liberar o acesso."
+      />
+
+      <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador titulo="Clientes" valor={clientes.length} detalhe="com e-mail confirmado" icone={<FaUsers />} tom="azul" />
+        <Indicador titulo="Em dia" valor={clientes.filter((u) => u.emDia).length} detalhe="todos os produtos ativos" icone={<FaCheckCircle />} tom="verde" />
+        <Indicador titulo="Pendentes" valor={clientes.filter((u) => !u.emDia).length} detalhe="sem pagamento ou vencidos" icone={<FaClock />} tom="ambar" />
+        <Indicador titulo="Recebido no mês" valor={formatarReais(recebidoNoMes)} detalhe="pagamentos registrados" icone={<FaMoneyBillWave />} tom="violeta" />
+      </section>
+
+      {mensagem && <div className="mb-5 animate-surgir"><Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso></div>}
+
+      <div className="mb-4 inline-flex rounded-xl bg-slate-100 p-1">
+        {filtros.map((opcao) => (
+          <button
+            key={opcao.valor}
+            type="button"
+            onClick={() => setFiltro(opcao.valor)}
+            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${filtro === opcao.valor ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+          >
+            {opcao.rotulo}
+          </button>
+        ))}
+      </div>
+
+      {carregando ? (
+        <Carregando texto="Carregando usuários..." />
+      ) : (
+        <div className="cartao overflow-x-auto">
+          <table className="w-full min-w-[860px] text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3">Usuário</th>
+                <th className="px-4 py-3">Acesso por produto</th>
+                <th className="px-4 py-3 text-right">Mensal</th>
+                <th className="px-4 py-3">Último pagamento</th>
+                <th className="px-4 py-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visiveis.map((u) => (
+                <tr key={u.id} className="border-b border-slate-50 align-top">
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-slate-900">{u.nome}</p>
+                    <p className="text-xs text-slate-500">{u.email}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">desde {formatarDataHora(u.criadoEm)}</p>
+                    {!u.emailConfirmado && <span className="selo mt-1 bg-amber-50 text-amber-700">aguardando confirmação</span>}
+                    {u.admin && <span className="selo mt-1 bg-slate-100 text-slate-600">administrador</span>}
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.admin ? (
+                      <span className="text-xs text-slate-400">acesso total</span>
+                    ) : u.produtosSolicitados.length === 0 ? (
+                      <span className="text-xs text-slate-400">nenhum produto escolhido</span>
+                    ) : (
+                      <ul className="space-y-1">
+                        {u.produtosSolicitados.map((p) => {
+                          const ate = u.acessoAte[p];
+                          const ativo = ate && new Date(ate) > new Date();
+                          return (
+                            <li key={p} data-modalidade={p} className="flex items-center gap-2 text-xs">
+                              <span className="h-2 w-2 rounded-full bg-marca-600" />
+                              <span className="w-20 font-medium text-slate-700">{MODALIDADES[p].nome}</span>
+                              <span className={ativo ? 'text-emerald-600' : 'text-amber-600'}>
+                                {ativo ? `até ${formatarDataHora(ate)}` : ate ? `venceu em ${formatarDataHora(ate)}` : 'não pago'}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
+                    {u.admin ? '–' : formatarReais(u.valorMensal)}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-500">
+                    {u.pagamentos[0] ? (
+                      <>
+                        {formatarDataHora(u.pagamentos[0].registradoEm)} · {formatarReais(u.pagamentos[0].valor)}
+                        <span className="block text-slate-400">{u.pagamentos.length} pagamento(s) no total</span>
+                      </>
+                    ) : 'nenhum'}
+                  </td>
+                  <td className="px-4 py-3">
+                    {!u.admin && u.emailConfirmado && (
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => registrarPagamento(u)}
+                          disabled={processando === u.id || u.produtosSolicitados.length === 0}
+                          className="botao-primario px-3 py-1.5 text-xs"
+                        >
+                          Registrar pagamento
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => revogar(u)}
+                          disabled={processando === u.id || Object.keys(u.acessoAte).length === 0}
+                          className="botao-secundario px-3 py-1.5 text-xs"
+                        >
+                          Revogar
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {visiveis.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">Nenhum usuário neste filtro.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PaginaConta>
+  );
+};
+
+export default Admin;

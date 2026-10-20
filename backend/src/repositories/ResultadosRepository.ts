@@ -2,7 +2,10 @@ import fs from "fs";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
 
 export class ResultadosRepository {
-  constructor(private readonly dbPath: string) {}
+  constructor(
+    private readonly dbPath: string,
+    private readonly dezenasPorConcurso: number
+  ) {}
 
   listar(): ResultadoConcurso[] {
     if (!fs.existsSync(this.dbPath)) return [];
@@ -16,7 +19,7 @@ export class ResultadosRepository {
             concurso: Number(resultado.concurso),
             dezenas: this.normalizarDezenas(resultado.dezenas),
           }))
-          .filter((resultado) => resultado.concurso > 0 && resultado.dezenas.length === 15);
+          .filter((resultado) => resultado.concurso > 0 && resultado.dezenas.length === this.dezenasPorConcurso);
       }
 
       if (this.isNumeroArray(parsed)) {
@@ -25,12 +28,12 @@ export class ResultadosRepository {
             concurso: index + 1,
             dezenas: this.normalizarDezenas(dezenas),
           }))
-          .filter((resultado) => resultado.dezenas.length === 15);
+          .filter((resultado) => resultado.dezenas.length === this.dezenasPorConcurso);
       }
 
       return [];
     } catch (error) {
-      console.error("Erro ao ler db.json:", error);
+      console.error(`Erro ao ler ${this.dbPath}:`, error);
       return [];
     }
   }

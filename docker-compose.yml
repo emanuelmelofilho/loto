@@ -10,6 +10,15 @@ services:
       - ./backend:/app
     command: sh -c "npm install && npm run dev"
     restart: always
+    # Valores lidos do arquivo .env na raiz (fora do git); veja o README.
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-emanuelmelofilho@gmail.com}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      PIX_CHAVE: ${PIX_CHAVE:-}
+      PRECO_POR_PRODUTO: ${PRECO_POR_PRODUTO:-5}
+      PRECO_COMBO: ${PRECO_COMBO:-12}
 
   frontend:
     build: ./frontend

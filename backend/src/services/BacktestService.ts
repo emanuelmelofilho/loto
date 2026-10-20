@@ -1,3 +1,4 @@
+import { Modalidade, combinacoes, universo } from "../modalidades";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
 import { SimuladorService } from "./SimuladorService";
 
@@ -13,13 +14,17 @@ type OpcoesBacktest = {
   jogosPorConcurso: number;
 };
 
-const FAIXAS = [11, 12, 13, 14, 15];
 const JANELA_HISTORICO = 30;
 
 export class BacktestService {
   // Menos candidatos que o gerador da tela: a seleção final é a mesma, só com uma busca mais curta.
-  private readonly simulador = new SimuladorService(1500);
-  private readonly universo = Array.from({ length: 25 }, (_, indice) => indice + 1);
+  private readonly simulador: SimuladorService;
+  private readonly universo: number[];
+
+  constructor(private readonly modalidade: Modalidade) {
+    this.simulador = new SimuladorService(modalidade, 1500);
+    this.universo = universo(modalidade);
+  }
 
   executar(resultados: ResultadoConcurso[], { concursos, jogosPorConcurso }: OpcoesBacktest) {
     const ordenados = [...resultados].sort((a, b) => a.concurso - b.concurso);
@@ -72,32 +77,33 @@ export class BacktestService {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    return pool.slice(0, 15);
+    return pool.slice(0, this.modalidade.dezenasPorJogo);
   }
 
   private resumir(acertos: number[]): Desempenho {
     const distribuicao: Record<number, number> = {};
-    for (let k = 0; k <= 15; k++) distribuicao[k] = 0;
+    for (let k = 0; k <= this.modalidade.dezenasPorJogo; k++) distribuicao[k] = 0;
     acertos.forEach((valor) => distribuicao[valor]++);
 
     return {
       distribuicao,
       mediaAcertos: Number((acertos.reduce((total, valor) => total + valor, 0) / acertos.length).toFixed(4)),
-      premiados: FAIXAS.reduce((total, faixa) => total + distribuicao[faixa], 0),
+      premiados: this.modalidade.faixasPremio.reduce((total, faixa) => total + distribuicao[faixa], 0),
       melhorAcerto: Math.max(...acertos),
     };
   }
 
-  // Distribuição hipergeométrica: 15 dezenas apostadas, 15 sorteadas entre 25.
+  // Distribuição hipergeométrica: as dezenas apostadas contra as sorteadas, no universo da modalidade.
   private teorico(totalJogos: number) {
-    const totalCombinacoes = this.combinacoes(25, 15);
+    const { totalNumeros: n, dezenasPorJogo: d } = this.modalidade;
+    const totalCombinacoes = combinacoes(n, d);
     const probabilidades: Record<number, number> = {};
     const esperado: Record<number, number> = {};
-    for (let k = 5; k <= 15; k++) {
-      probabilidades[k] = (this.combinacoes(15, k) * this.combinacoes(10, 15 - k)) / totalCombinacoes;
+    for (let k = 0; k <= d; k++) {
+      probabilidades[k] = (combinacoes(d, k) * combinacoes(n - d, d - k)) / totalCombinacoes;
       esperado[k] = Number((probabilidades[k] * totalJogos).toFixed(2));
     }
-    return { mediaAcertos: 9, probabilidades, esperado };
+    return { mediaAcertos: (d * d) / n, probabilidades, esperado };
   }
 
   // Teste pareado por concurso: os jogos de um mesmo sorteio não são independentes entre si.
@@ -124,11 +130,5 @@ export class BacktestService {
       significativo,
       veredito,
     };
-  }
-
-  private combinacoes(n: number, k: number): number {
-    let resultado = 1;
-    for (let indice = 1; indice <= k; indice++) resultado = (resultado * (n - k + indice)) / indice;
-    return resultado;
   }
 }

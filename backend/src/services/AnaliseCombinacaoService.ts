@@ -1,3 +1,5 @@
+import { Modalidade, ehPrimo, moldura } from "../modalidades";
+
 export type ResultadoAnalise = {
   soma: number;
   pares: number;
@@ -7,19 +9,24 @@ export type ResultadoAnalise = {
   scoreHeuristico: number;
 };
 
+const dentro = (valor: number, [minimo, maximo]: [number, number]) => valor >= minimo && valor <= maximo;
+
 export class AnaliseCombinacaoService {
-  private readonly primos = [2, 3, 5, 7, 11, 13, 17, 19, 23];
-  private readonly moldura = [1, 2, 3, 4, 5, 6, 10, 11, 15, 16, 20, 21, 25];
+  private readonly moldura: Set<number>;
+
+  constructor(private readonly modalidade: Modalidade) {
+    this.moldura = new Set(moldura(modalidade));
+  }
 
   analisar(combinacao: number[], ultimoConcurso: number[]): ResultadoAnalise {
     const soma = combinacao.reduce((total, numero) => total + numero, 0);
     const pares = combinacao.filter((numero) => numero % 2 === 0).length;
-    const primos = combinacao.filter((numero) => this.primos.includes(numero)).length;
+    const primos = combinacao.filter(ehPrimo).length;
 
     return {
       soma,
       pares,
-      impares: 15 - pares,
+      impares: combinacao.length - pares,
       primos,
       repetidosComUltimoConcurso: combinacao.filter((numero) => ultimoConcurso.includes(numero)).length,
       scoreHeuristico: this.calcularScoreHeuristico(combinacao, soma, pares, primos),
@@ -46,13 +53,14 @@ export class AnaliseCombinacaoService {
     pares: number,
     primos: number
   ): number {
+    const { referencias } = this.modalidade;
     let score = 0;
-    if (soma >= 180 && soma <= 220) score += 2;
-    if (pares >= 6 && pares <= 9) score += 2;
+    if (dentro(soma, referencias.soma)) score += 2;
+    if (dentro(pares, referencias.pares)) score += 2;
 
-    const naMoldura = combinacao.filter((numero) => this.moldura.includes(numero)).length;
-    if (naMoldura >= 8 && naMoldura <= 11) score += 1;
-    if (primos >= 3 && primos <= 6) score += 1;
+    const naMoldura = combinacao.filter((numero) => this.moldura.has(numero)).length;
+    if (dentro(naMoldura, referencias.moldura)) score += 1;
+    if (dentro(primos, referencias.primos)) score += 1;
 
     return score;
   }

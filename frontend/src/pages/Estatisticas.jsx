@@ -3,12 +3,15 @@ import React, { useState } from "react";
 import axios from "axios";
 import { FaBolt, FaCheck, FaPlus } from "react-icons/fa";
 import { Aviso, Bola, CabecalhoPagina, pad2 } from "../components/ui";
+import { useModalidade } from "../modalidades";
 
 const Estatisticas = () => {
+  const modalidade = useModalidade();
   // ✅ vem do backend (/simulador)
   const [melhores, setMelhores] = useState([]); // [{ combinacao: number[] }]
   const [loadingMelhores, setLoadingMelhores] = useState(false);
   const [baseConcursos, setBaseConcursos] = useState([]); // concursos usados como base (últimos 15)
+  // chave do jogo -> id do jogo acompanhado no backend
   const [jogosSelecionados, setJogosSelecionados] = useState({});
   const [salvandoJogo, setSalvandoJogo] = useState(null);
   const [mensagemAcompanhamento, setMensagemAcompanhamento] = useState(null);
@@ -46,12 +49,9 @@ const Estatisticas = () => {
   const alternarAcompanhamento = async (combinacao, indice, selecionado) => {
     const chave = chaveJogo(combinacao);
     if (!selecionado) {
-      const concursoBase = Number(baseConcursos[0]);
       try {
-        await axios.delete(
-          `/api/jogos-acompanhados/${encodeURIComponent(`${concursoBase}-${[...combinacao].sort((a, b) => a - b).join("-")}`)}`
-        );
-        setJogosSelecionados((atuais) => ({ ...atuais, [chave]: false }));
+        await axios.delete(`/api/jogos-acompanhados/${encodeURIComponent(jogosSelecionados[chave])}`);
+        setJogosSelecionados((atuais) => ({ ...atuais, [chave]: undefined }));
         setMensagemAcompanhamento({ tipo: "info", texto: `Jogo ${indice + 1} removido do acompanhamento.` });
       } catch (error) {
         setMensagemAcompanhamento({ tipo: "erro", texto: "Não foi possível remover o jogo do acompanhamento." });
@@ -65,12 +65,15 @@ const Estatisticas = () => {
     setSalvandoJogo(indice);
     setMensagemAcompanhamento(null);
     try {
-      await axios.post("/api/jogos-acompanhados", {
+      const { data } = await axios.post("/api/jogos-acompanhados", {
         combinacoes: [combinacao],
         concursoBase,
         origem: "gerador",
       });
-      setJogosSelecionados((atuais) => ({ ...atuais, [chave]: true }));
+      const salvo = (data.jogos || []).find(
+        (jogo) => jogo.concursoBase === concursoBase && chaveJogo(jogo.combinacao) === chave
+      );
+      setJogosSelecionados((atuais) => ({ ...atuais, [chave]: salvo?.id }));
       setMensagemAcompanhamento({ tipo: "sucesso", texto: `Jogo ${indice + 1} salvo para o concurso ${concursoBase + 1}.` });
     } catch (error) {
       setMensagemAcompanhamento({ tipo: "erro", texto: error?.response?.data?.error || "Não foi possível salvar o jogo." });
@@ -86,7 +89,7 @@ const Estatisticas = () => {
       <CabecalhoPagina
         rotulo="Simulador de aposta inteligente"
         titulo="Gerador Automático"
-        descricao="Gera jogos a partir do comportamento dos últimos 10 concursos. Marque os que quiser acompanhar no próximo sorteio."
+        descricao={`Gera jogos da ${modalidade.nome} a partir do comportamento dos últimos 10 concursos. Marque os que quiser acompanhar no próximo sorteio.`}
         acoes={
           <button className="botao-primario" onClick={gerarApostaTop15} disabled={loadingMelhores}>
             <FaBolt className={loadingMelhores ? "animate-pulse" : ""} />
@@ -118,7 +121,7 @@ const Estatisticas = () => {
               return (
                 <article
                   key={idx}
-                  className={`cartao p-5 transition animate-surgir ${selecionado ? "ring-2 ring-blue-500/60" : ""}`}
+                  className={`cartao p-5 transition animate-surgir ${selecionado ? "ring-2 ring-marca-500/60" : ""}`}
                   style={{ animationDelay: `${idx * 40}ms` }}
                 >
                   <div className="mb-4 flex items-center justify-between gap-3">
@@ -132,7 +135,7 @@ const Estatisticas = () => {
                       type="button"
                       disabled={salvandoJogo === idx}
                       onClick={() => alternarAcompanhamento(ordenadas, idx, !selecionado)}
-                      className={selecionado ? "botao bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200 px-3 py-1.5 text-xs" : "botao-secundario px-3 py-1.5 text-xs"}
+                      className={selecionado ? "botao bg-marca-50 text-marca-700 ring-1 ring-inset ring-marca-200 px-3 py-1.5 text-xs" : "botao-secundario px-3 py-1.5 text-xs"}
                     >
                       {selecionado ? <FaCheck /> : <FaPlus />}
                       {salvandoJogo === idx ? "Salvando..." : selecionado ? "Acompanhando" : "Acompanhar próximo concurso"}
@@ -153,7 +156,7 @@ const Estatisticas = () => {
 
       {melhores.length === 0 && !loadingMelhores && (
         <div className="cartao flex flex-col items-center justify-center gap-3 p-12 text-center animate-surgir">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-2xl text-violet-600">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-marca-50 text-2xl text-marca-600">
             <FaBolt />
           </span>
           <h2 className="text-lg font-semibold text-slate-900">Nenhum jogo gerado ainda</h2>
