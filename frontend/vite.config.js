@@ -7,7 +7,7 @@ export default defineConfig({
     port: 3000,
     host: true,
 
-    allowedHosts: ["www.appyah.com.br", "appyah.com.br"],
+    allowedHosts: ["www.simulab.com.br", "simulab.com.br"],
 
     proxy: {
       '/desdobramentos': {
