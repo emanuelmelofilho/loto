@@ -6,6 +6,7 @@ import crypto from "crypto";
 import {
   MINUTOS_PARA_CONFIRMAR,
   TERMO_CIENCIA,
+  ehAdmin,
   emailConfirmado,
   estenderAcesso,
   planos,
@@ -341,6 +342,18 @@ app.delete("/api/admin/usuarios/:id/acesso", somenteAdmin, (req, res) => {
   if (!usuario) return res.status(404).json({ error: "Usuário não encontrado." });
   const atualizado = usuariosRepository.atualizar(usuario.id, { acessoAte: {} })!;
   return res.json({ usuario: UsuariosRepository.publico(atualizado) });
+});
+
+// Apaga a conta e os jogos dela, em qualquer situação (pendente, em dia, vencida). Não tem volta.
+app.delete("/api/admin/usuarios/:id", somenteAdmin, (req, res) => {
+  const usuario = usuariosRepository.buscarPorId(req.params.id);
+  if (!usuario) return res.status(404).json({ error: "Usuário não encontrado." });
+  if (ehAdmin(usuario)) return res.status(400).json({ error: "A conta de administrador não pode ser excluída." });
+
+  jogosAcompanhadosRepository.removerDoUsuario(usuario.id);
+  usuariosRepository.remover(usuario.id);
+  console.log(`Usuário excluído pelo administrador: ${usuario.email}.`);
+  return res.status(204).end();
 });
 
 // Daqui para baixo as rotas são de um produto e exigem acesso pago a ele.

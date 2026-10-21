@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import axios from 'axios';
-import { FaCheckCircle, FaClock, FaMoneyBillWave, FaUsers } from 'react-icons/fa';
+import { FaCheckCircle, FaClock, FaMoneyBillWave, FaTrashAlt, FaUsers } from 'react-icons/fa';
 import PaginaConta from '../components/PaginaConta';
 import { Aviso, CabecalhoPagina, Carregando, Indicador } from '../components/ui';
 import { Usuario, mensagemErro } from '../auth';
@@ -83,6 +83,24 @@ const Admin = () => {
       setMensagem({ tipo: 'sucesso', texto: `Acesso de ${usuario.nome} revogado.` });
     } catch (erro) {
       setMensagem({ tipo: 'erro', texto: mensagemErro(erro, 'Não foi possível revogar o acesso.') });
+    } finally {
+      setProcessando(null);
+    }
+  };
+
+  const excluir = async (usuario: UsuarioAdmin) => {
+    const confirmacao =
+      `Excluir a conta de ${usuario.nome} (${usuario.email})?\n\n` +
+      'A conta, o histórico de pagamentos e os jogos acompanhados serão apagados. Não é possível desfazer.';
+    if (!window.confirm(confirmacao)) return;
+    setProcessando(usuario.id);
+    setMensagem(null);
+    try {
+      await axios.delete(`/api/admin/usuarios/${usuario.id}`);
+      await carregar();
+      setMensagem({ tipo: 'sucesso', texto: `Conta de ${usuario.nome} excluída.` });
+    } catch (erro) {
+      setMensagem({ tipo: 'erro', texto: mensagemErro(erro, 'Não foi possível excluir o usuário.') });
     } finally {
       setProcessando(null);
     }
@@ -180,23 +198,38 @@ const Admin = () => {
                     ) : 'nenhum'}
                   </td>
                   <td className="px-4 py-3">
-                    {!u.admin && u.emailConfirmado && (
+                    {!u.admin && (
                       <div className="flex justify-end gap-2">
+                        {u.emailConfirmado && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => registrarPagamento(u)}
+                              disabled={processando === u.id || u.produtosSolicitados.length === 0}
+                              className="botao-primario px-3 py-1.5 text-xs"
+                            >
+                              Registrar pagamento
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => revogar(u)}
+                              disabled={processando === u.id || Object.keys(u.acessoAte).length === 0}
+                              className="botao-secundario px-3 py-1.5 text-xs"
+                            >
+                              Revogar
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
-                          onClick={() => registrarPagamento(u)}
-                          disabled={processando === u.id || u.produtosSolicitados.length === 0}
-                          className="botao-primario px-3 py-1.5 text-xs"
+                          onClick={() => excluir(u)}
+                          disabled={processando === u.id}
+                          title="Excluir usuário"
+                          aria-label={`Excluir ${u.nome}`}
+                          className="botao px-2.5 py-1.5 text-xs text-red-600 border border-red-200 bg-white hover:bg-red-50 hover:border-red-300"
                         >
-                          Registrar pagamento
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => revogar(u)}
-                          disabled={processando === u.id || Object.keys(u.acessoAte).length === 0}
-                          className="botao-secundario px-3 py-1.5 text-xs"
-                        >
-                          Revogar
+                          <FaTrashAlt />
+                          Excluir
                         </button>
                       </div>
                     )}
