@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { FaChevronDown, FaClipboardList, FaTrophy } from "react-icons/fa";
 import { EVENTO_CELEBRAR } from "../components/Celebracao";
+import { obterUsuario } from "../auth";
 import { Aviso, Bola, CabecalhoPagina, Carregando, SeloOrigem, ehJogoManual, pad2 } from "../components/ui";
 import { universo, useModalidade } from "../modalidades";
 
@@ -32,6 +33,8 @@ const JogosFeitos: React.FC = () => {
   const [porPagina, setPorPagina] = useState(5);
   const [pagina, setPagina] = useState(1);
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  // A prévia da comemoração é só para o administrador conferir a animação.
+  const ehAdmin = Boolean(obterUsuario()?.admin);
 
   useEffect(() => {
     axios.get("/api/jogos-acompanhados")
@@ -73,11 +76,11 @@ const JogosFeitos: React.FC = () => {
         rotulo="Histórico de apostas"
         titulo="Jogos Feitos"
         descricao="Abra um concurso para ver os jogos. As dezenas em verde foram sorteadas."
-        acoes={
+        acoes={ehAdmin && (
           <button type="button" onClick={verAnimacao} className="botao-secundario" title={`Prévia da comemoração: ${modalidade.premioMaximo}`}>
             <FaTrophy className="text-amber-500" /> Ver animação de vitória
           </button>
-        }
+        )}
       />
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
