@@ -33,3 +33,23 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "X-Modalidade: megasena" http:
 ```
 
 Se a Caixa limitar temporariamente as requisições (`HTTP 429`), a aplicação continua disponível e tentará novamente no próximo ciclo.
+
+## Produção
+
+Roda num droplet da DigitalOcean (`simulab-prod`, em `/opt/loto`) com `docker-compose.prod.yml`: o backend compilado e o Caddy servindo o frontend estático, repassando as rotas da API e emitindo o certificado HTTPS. Os arquivos de dados ficam em `/opt/loto/data` no servidor (fora do git). Enquanto não há domínio próprio, o endereço é `https://157-245-249-43.sslip.io`.
+
+O `.env` do servidor precisa, além do que está no `.env.example`, de `SITE_ADDRESS` (o domínio sem `https://`), e `APP_URL` deve apontar para o mesmo endereço. Para publicar uma nova versão:
+
+```bash
+rsync -az --exclude node_modules --exclude dist --exclude .git --exclude 'backend/db*.json' --exclude backend/usuarios.json --exclude backend/jogos-acompanhados.json --exclude .env ./ root@157.245.249.43:/opt/loto/
+ssh root@157.245.249.43 'cd /opt/loto && docker compose -f docker-compose.prod.yml up -d --build'
+```
+
+A API da Caixa recusa o servidor (fica nos EUA), então os resultados são atualizados a partir de uma máquina no Brasil: `scripts/sincronizar-producao.sh` baixa os `db*.json` do servidor, sincroniza, devolve e reinicia o backend se houver concurso novo. No Mac ele roda de hora em hora pelo launchd, enquanto o computador estiver ligado (log em `~/Library/Logs/simulab-sincronizar.log`):
+
+```bash
+cp scripts/br.com.simulab.sincronizar.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/br.com.simulab.sincronizar.plist
+```
+
+O plist tem caminhos absolutos (projeto e Node do nvm); ajuste-os se mudarem. O envio de e-mails em produção é pelo Brevo na porta 2525, porque a DigitalOcean bloqueia as portas de SMTP do Gmail; para configurar, rode `scripts/configurar-smtp.sh` com o remetente, o login e a chave SMTP do Brevo.

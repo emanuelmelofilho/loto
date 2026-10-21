@@ -1,0 +1,18 @@
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
+RUN npx tsc -p .
+
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
+# Os arquivos de dados (db*.json, usuarios.json, .auth-secret, uploads/) são
+# lidos com caminhos relativos, então o diretório de trabalho é o volume /data.
+WORKDIR /data
+ENV NODE_ENV=production
+CMD ["node", "/app/dist/index.js"]

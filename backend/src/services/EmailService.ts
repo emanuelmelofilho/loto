@@ -4,7 +4,8 @@ const escaparHtml = (texto: string) =>
   texto.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /**
- * Envia e-mails pelo Gmail (SMTP_USER + SMTP_PASS com uma "senha de app").
+ * Envia e-mails por SMTP: por padrão o Gmail (SMTP_USER + SMTP_PASS com uma "senha de app").
+ * Em produção é o Brevo (SMTP_HOST/SMTP_PORT), cujo login não é o remetente, daí o SMTP_FROM.
  * Sem credenciais, o e-mail só é impresso no log, para dar para testar localmente.
  */
 export class EmailService {
@@ -18,7 +19,7 @@ export class EmailService {
       console.warn("SMTP_USER/SMTP_PASS não configurados: os e-mails serão apenas exibidos no log.");
       return;
     }
-    this.remetente = `SimuLab <${usuario}>`;
+    this.remetente = `SimuLab <${process.env.SMTP_FROM || usuario}>`;
     this.transporte = nodemailer.createTransport({
       host: process.env.SMTP_HOST || "smtp.gmail.com",
       port: Number(process.env.SMTP_PORT) || 465,
