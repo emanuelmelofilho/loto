@@ -10,6 +10,7 @@ export type Planos = {
   diasDeAcesso: number;
   minutosParaConfirmar: number;
   chavePix: string | null;
+  termoCiencia: { versao: string; texto: string[]; declaracao: string };
 };
 
 // Mesma regra do backend (acesso.ts): os três juntos saem pelo combo, se ele for menor.

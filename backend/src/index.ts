@@ -5,6 +5,7 @@ import cors from "cors";
 import crypto from "crypto";
 import {
   MINUTOS_PARA_CONFIRMAR,
+  TERMO_CIENCIA,
   emailConfirmado,
   estenderAcesso,
   planos,
@@ -149,6 +150,12 @@ function respostaSessao(usuario: Usuario) {
 
 const hashConfirmacao = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
+function registrarAceiteTermo(email: string) {
+  const aceitoEm = new Date().toISOString();
+  const conteudo = JSON.stringify({ ...TERMO_CIENCIA, email: email.trim().toLowerCase(), aceitoEm });
+  return { versao: TERMO_CIENCIA.versao, aceitoEm, hash: crypto.createHash("sha256").update(conteudo).digest("hex") };
+}
+
 // Apaga as contas que não confirmaram o e-mail no prazo, junto com qualquer dado delas.
 function removerCadastrosExpirados() {
   usuariosRepository.removerNaoConfirmadosExpirados().forEach((usuario) => {
@@ -165,7 +172,7 @@ app.use(bodyParser.json({ limit: "100kb" }));
 app.get("/api/planos", (_req, res) => res.json(planos()));
 
 app.post("/api/auth/cadastro", limitarTentativas(5, 60 * minuto), async (req, res) => {
-  const { nome, email, senha, confirmarSenha, produtos } = req.body || {};
+  const { nome, email, senha, confirmarSenha, produtos, aceiteTermo } = req.body || {};
   if (typeof nome !== "string" || nome.trim().length < 2) {
     return res.status(400).json({ error: "Informe seu nome." });
   }
@@ -176,6 +183,9 @@ app.post("/api/auth/cadastro", limitarTentativas(5, 60 * minuto), async (req, re
   if (erroSenha) return res.status(400).json({ error: erroSenha });
   if (!produtosValidos(produtos)) {
     return res.status(400).json({ error: "Escolha pelo menos um produto." });
+  }
+  if (aceiteTermo !== TERMO_CIENCIA.versao) {
+    return res.status(400).json({ error: "É preciso aceitar o termo de ciência para se cadastrar." });
   }
   removerCadastrosExpirados();
   const existente = usuariosRepository.buscarPorEmail(email);
@@ -193,6 +203,7 @@ app.post("/api/auth/cadastro", limitarTentativas(5, 60 * minuto), async (req, re
     confirmacaoHash: hashConfirmacao(token),
     confirmacaoExpiraEm: new Date(Date.now() + MINUTOS_PARA_CONFIRMAR * minuto).toISOString(),
     produtosSolicitados: produtos,
+    aceiteTermo: registrarAceiteTermo(email),
   });
 
   try {
