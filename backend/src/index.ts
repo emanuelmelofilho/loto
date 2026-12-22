@@ -344,6 +344,22 @@ app.delete("/api/admin/usuarios/:id/acesso", somenteAdmin, (req, res) => {
   return res.json({ usuario: UsuariosRepository.publico(atualizado) });
 });
 
+// O administrador define uma nova senha para a pessoa (por exemplo, quando ela esquece a atual).
+app.put("/api/admin/usuarios/:id/senha", somenteAdmin, (req, res) => {
+  const usuario = usuariosRepository.buscarPorId(req.params.id);
+  if (!usuario || !emailConfirmado(usuario)) return res.status(404).json({ error: "Usuário não encontrado." });
+  if (ehAdmin(usuario)) {
+    return res.status(400).json({ error: "Altere a senha do administrador em Meus Dados." });
+  }
+  const { novaSenha, confirmarNovaSenha } = req.body || {};
+  const erroSenha = validarSenha(novaSenha, confirmarNovaSenha);
+  if (erroSenha) return res.status(400).json({ error: erroSenha });
+
+  usuariosRepository.atualizar(usuario.id, { senhaHash: authService.gerarHashSenha(novaSenha) });
+  console.log(`Senha alterada pelo administrador: ${usuario.email}.`);
+  return res.json({ message: "Senha alterada com sucesso." });
+});
+
 // Apaga a conta e os jogos dela, em qualquer situação (pendente, em dia, vencida). Não tem volta.
 app.delete("/api/admin/usuarios/:id", somenteAdmin, (req, res) => {
   const usuario = usuariosRepository.buscarPorId(req.params.id);

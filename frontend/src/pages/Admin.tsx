@@ -2,7 +2,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import axios from 'axios';
-import { FaCheckCircle, FaClock, FaMoneyBillWave, FaTrashAlt, FaUsers } from 'react-icons/fa';
+import { FaCheckCircle, FaClock, FaKey, FaMoneyBillWave, FaTrashAlt, FaUsers } from 'react-icons/fa';
+import CampoFormulario from '../components/CampoFormulario';
 import PaginaConta from '../components/PaginaConta';
 import { Aviso, CabecalhoPagina, Carregando, Indicador } from '../components/ui';
 import { Usuario, mensagemErro } from '../auth';
@@ -32,6 +33,7 @@ const Admin = () => {
   const [processando, setProcessando] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [mensagem, setMensagem] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
+  const [alterandoSenha, setAlterandoSenha] = useState<UsuarioAdmin | null>(null);
 
   const carregar = () =>
     axios.get('/api/admin/usuarios')
@@ -106,6 +108,11 @@ const Admin = () => {
     }
   };
 
+  const senhaAlterada = (usuario: UsuarioAdmin) => {
+    setAlterandoSenha(null);
+    setMensagem({ tipo: 'sucesso', texto: `Senha de ${usuario.nome} alterada. Informe a nova senha a ela.` });
+  };
+
   // `admin` só fica false depois que o servidor responde; antes disso pode estar ausente.
   if (eu?.admin === false) return <Navigate to="/" replace />;
 
@@ -143,7 +150,7 @@ const Admin = () => {
         <Carregando texto="Carregando usuários..." />
       ) : (
         <div className="cartao overflow-x-auto">
-          <table className="w-full min-w-[860px] text-sm">
+          <table className="w-full min-w-[940px] text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-500">
                 <th className="px-4 py-3">Usuário</th>
@@ -218,6 +225,20 @@ const Admin = () => {
                             >
                               Revogar
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMensagem(null);
+                                setAlterandoSenha(u);
+                              }}
+                              disabled={processando === u.id}
+                              title="Alterar senha"
+                              aria-label={`Alterar a senha de ${u.nome}`}
+                              className="botao-secundario px-2.5 py-1.5 text-xs"
+                            >
+                              <FaKey />
+                              Senha
+                            </button>
                           </>
                         )}
                         <button
@@ -245,7 +266,81 @@ const Admin = () => {
           </table>
         </div>
       )}
+
+      {alterandoSenha && (
+        <DialogoSenha usuario={alterandoSenha} aoFechar={() => setAlterandoSenha(null)} aoConcluir={senhaAlterada} />
+      )}
     </PaginaConta>
+  );
+};
+
+type DialogoSenhaProps = {
+  usuario: UsuarioAdmin;
+  aoFechar: () => void;
+  aoConcluir: (usuario: UsuarioAdmin) => void;
+};
+
+const DialogoSenha = ({ usuario, aoFechar, aoConcluir }: DialogoSenhaProps) => {
+  const [novaSenha, setNovaSenha] = useState('');
+  const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => e.key === 'Escape' && !salvando && aoFechar();
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  }, [salvando, aoFechar]);
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErro(null);
+    setSalvando(true);
+    try {
+      await axios.put(`/api/admin/usuarios/${usuario.id}/senha`, { novaSenha, confirmarNovaSenha });
+      aoConcluir(usuario);
+    } catch (falha) {
+      setErro(mensagemErro(falha, 'Não foi possível alterar a senha.'));
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      onClick={() => !salvando && aoFechar()}
+    >
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-dialogo-senha"
+        onSubmit={salvar}
+        onClick={(e) => e.stopPropagation()}
+        className="cartao w-full max-w-sm p-5 animate-surgir"
+      >
+        <h2 id="titulo-dialogo-senha" className="text-base font-semibold text-slate-900">Alterar senha</h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500">
+          Nova senha de {usuario.nome} ({usuario.email}). A senha atual deixa de valer.
+        </p>
+        <CampoFormulario rotulo="Nova senha" tipo="password" valor={novaSenha} aoMudar={setNovaSenha} autoComplete="new-password" />
+        <CampoFormulario
+          rotulo="Confirmar nova senha"
+          tipo="password"
+          valor={confirmarNovaSenha}
+          aoMudar={setConfirmarNovaSenha}
+          autoComplete="new-password"
+        />
+        {erro && <div className="mb-4"><Aviso tipo="erro">{erro}</Aviso></div>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={aoFechar} disabled={salvando} className="botao-secundario px-3 py-1.5 text-sm">
+            Cancelar
+          </button>
+          <button type="submit" disabled={salvando} className="botao-primario px-3 py-1.5 text-sm">
+            {salvando ? 'Salvando...' : 'Salvar senha'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 };
 
