@@ -17,6 +17,14 @@ const EscolhaProdutos = ({ planos, selecionados, aoMudar }: Props) => {
   const todosMarcados = selecionados.length === todos.length;
   const valor = planos ? valorMensal(planos, selecionados) : null;
   const economia = planos ? planos.precoPorProduto * todos.length - planos.precoCombo : 0;
+  // Quando o combo desconta exatamente um produto, a oferta é apresentada como "o terceiro sai de graça".
+  const terceiroGratis = planos !== null && economia === planos.precoPorProduto;
+  const faltaUm = selecionados.length === todos.length - 1;
+  const convite = terceiroGratis
+    ? faltaUm
+      ? 'Adicione o terceiro produto de graça'
+      : 'Promoção: leve 3, pague 2'
+    : `Leve os três por ${planos ? formatarReais(planos.precoCombo) : ''}`;
 
   return (
     <fieldset>
@@ -52,13 +60,24 @@ const EscolhaProdutos = ({ planos, selecionados, aoMudar }: Props) => {
       {planos && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm">
           {todosMarcados || economia <= 0 ? (
-            <span className="text-slate-500">{todosMarcados && economia > 0 ? 'Combo com os três produtos' : 'Total mensal'}</span>
+            <span className="text-slate-500">
+              {todosMarcados && economia > 0
+                ? terceiroGratis
+                  ? 'Promoção: o terceiro sai de graça'
+                  : 'Combo com os três produtos'
+                : 'Total mensal'}
+            </span>
           ) : (
             <button type="button" onClick={() => aoMudar(todos)} className="font-medium text-marca-600 hover:text-marca-700">
-              Leve os três por {formatarReais(planos.precoCombo)}
+              {convite}
             </button>
           )}
-          <span className="font-bold tabular-nums text-slate-900">{formatarReais(valor ?? 0)}/mês</span>
+          <span className="tabular-nums">
+            {todosMarcados && economia > 0 && (
+              <span className="mr-1.5 text-slate-400 line-through">{formatarReais(planos.precoPorProduto * todos.length)}</span>
+            )}
+            <span className="font-bold text-slate-900">{formatarReais(valor ?? 0)}/mês</span>
+          </span>
         </div>
       )}
     </fieldset>

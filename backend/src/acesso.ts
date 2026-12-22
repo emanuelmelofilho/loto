@@ -3,7 +3,7 @@ import { Usuario } from "./types/Usuario";
 
 export const EMAIL_ADMIN = (process.env.ADMIN_EMAIL || "emanuelmelofilho@gmail.com").toLowerCase();
 export const PRECO_POR_PRODUTO = Number(process.env.PRECO_POR_PRODUTO) || 3;
-export const PRECO_COMBO = Number(process.env.PRECO_COMBO) || 9;
+export const PRECO_COMBO = Number(process.env.PRECO_COMBO) || 6;
 export const DIAS_DE_ACESSO = 30;
 export const MINUTOS_PARA_CONFIRMAR = 5;
 
