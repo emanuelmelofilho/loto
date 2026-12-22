@@ -45,7 +45,7 @@ rsync -az --exclude node_modules --exclude dist --exclude .git --exclude 'backen
 ssh root@157.245.249.43 'cd /opt/loto && docker compose -f docker-compose.prod.yml up -d --build'
 ```
 
-A API da Caixa recusa o servidor (fica nos EUA), então os resultados são atualizados a partir de uma máquina no Brasil: `scripts/sincronizar-producao.sh` baixa os `db*.json` do servidor, sincroniza, devolve e reinicia o backend se houver concurso novo. No Mac ele roda de hora em hora pelo launchd, enquanto o computador estiver ligado (log em `~/Library/Logs/simulab-sincronizar.log`):
+A API da Caixa recusa o servidor (fica nos EUA). Por isso o próprio backend, de hora em hora, cai para o espelho comunitário `loteriascaixa-api.herokuapp.com` quando a Caixa falha. Como reforço, os resultados também são atualizados a partir de uma máquina no Brasil: `scripts/sincronizar-producao.sh` baixa os `db*.json` do servidor, sincroniza, devolve e reinicia o backend se houver concurso novo. No Mac ele roda de hora em hora pelo launchd, enquanto o computador estiver ligado (log em `~/Library/Logs/simulab-sincronizar.log`):
 
 ```bash
 cp scripts/br.com.simulab.sincronizar.plist ~/Library/LaunchAgents/

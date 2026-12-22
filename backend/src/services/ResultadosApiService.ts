@@ -1,29 +1,68 @@
 import { Modalidade } from "../modalidades";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
 
-type ResultadoApi = {
-  numero: number;
-  listaDezenas: string[];
+type Fonte = {
+  nome: string;
+  url: (numero?: number) => string;
+  converter: (dados: any) => { numero: unknown; dezenas: unknown };
 };
 
 const TAMANHO_LOTE = 100;
 
 export class ResultadosApiService {
-  private readonly urlBase: string;
+  private readonly fontes: Fonte[];
 
   constructor(private readonly modalidade: Modalidade) {
-    this.urlBase = `https://servicebus2.caixa.gov.br/portaldeloterias/api/${modalidade.id}`;
+    const urlCaixa = `https://servicebus2.caixa.gov.br/portaldeloterias/api/${modalidade.id}`;
+    // A Caixa recusa IPs de fora do Brasil (caso do servidor de produção), então o espelho
+    // comunitário dos mesmos resultados entra quando ela falha.
+    const urlEspelho = `https://loteriascaixa-api.herokuapp.com/api/${modalidade.id}`;
+    this.fontes = [
+      {
+        nome: "Caixa",
+        url: (numero) => (numero ? `${urlCaixa}/${numero}` : urlCaixa),
+        converter: (dados) => ({ numero: dados?.numero, dezenas: dados?.listaDezenas }),
+      },
+      {
+        nome: "espelho",
+        url: (numero) => `${urlEspelho}/${numero ?? "latest"}`,
+        converter: (dados) => ({ numero: dados?.concurso, dezenas: dados?.dezenas }),
+      },
+    ];
   }
 
   /**
    * Busca os concursos que faltam. Numa base vazia isso pode significar milhares de requisições,
    * então `aoSalvarLote` recebe o progresso a cada lote e uma falha no meio não perde o que já veio.
+   * Tenta as fontes em ordem; a seguinte só é usada se a anterior falhar.
    */
   async sincronizar(
     resultadosAtuais: ResultadoConcurso[],
     aoSalvarLote?: (parciais: ResultadoConcurso[]) => void
   ): Promise<ResultadoConcurso[]> {
-    const ultimoDisponivel = await this.buscar();
+    let atuais = resultadosAtuais;
+    const salvarLote = (parciais: ResultadoConcurso[]) => {
+      atuais = parciais;
+      aoSalvarLote?.(parciais);
+    };
+
+    let ultimoErro: unknown;
+    for (const fonte of this.fontes) {
+      try {
+        return await this.sincronizarCom(fonte, atuais, salvarLote);
+      } catch (error) {
+        ultimoErro = error;
+      }
+    }
+    throw ultimoErro;
+  }
+
+  private async sincronizarCom(
+    fonte: Fonte,
+    resultadosAtuais: ResultadoConcurso[],
+    aoSalvarLote: (parciais: ResultadoConcurso[]) => void
+  ): Promise<ResultadoConcurso[]> {
+    const ultimoDisponivel = await this.buscar(fonte);
     const maiorConcursoAtual = resultadosAtuais.reduce(
       (maior, resultado) => Math.max(maior, resultado.concurso),
       0
@@ -37,34 +76,35 @@ export class ResultadosApiService {
       [...resultadosAtuais, ...novos].sort((a, b) => a.concurso - b.concurso);
     const novosResultados: ResultadoConcurso[] = [];
     for (let numero = maiorConcursoAtual + 1; numero <= ultimoDisponivel.concurso; numero++) {
-      const resultado = numero === ultimoDisponivel.concurso ? ultimoDisponivel : await this.buscar(numero);
+      const resultado = numero === ultimoDisponivel.concurso ? ultimoDisponivel : await this.buscar(fonte, numero);
       novosResultados.push(resultado);
-      if (aoSalvarLote && novosResultados.length % TAMANHO_LOTE === 0) aoSalvarLote(mesclar(novosResultados));
+      if (novosResultados.length % TAMANHO_LOTE === 0) aoSalvarLote(mesclar(novosResultados));
     }
 
     return mesclar(novosResultados);
   }
 
-  private async buscar(numero?: number): Promise<ResultadoConcurso> {
-    const url = numero ? `${this.urlBase}/${numero}` : this.urlBase;
-    const resposta = await fetch(url, {
+  private async buscar(fonte: Fonte, numero?: number): Promise<ResultadoConcurso> {
+    const resposta = await fetch(fonte.url(numero), {
       headers: { Accept: "application/json", "User-Agent": "loto-app/1.0" },
       signal: AbortSignal.timeout(15000),
     });
 
     if (!resposta.ok) {
-      throw new Error(`API da Caixa retornou HTTP ${resposta.status}.`);
+      throw new Error(`API ${fonte.nome} retornou HTTP ${resposta.status}.`);
     }
 
-    const dados = (await resposta.json()) as ResultadoApi;
-    const dezenas = dados.listaDezenas?.map(Number).filter((numero) => Number.isFinite(numero));
+    const { numero: concurso, dezenas: brutas } = fonte.converter(await resposta.json());
+    const dezenas = Array.isArray(brutas)
+      ? brutas.map(Number).filter((dezena) => Number.isFinite(dezena))
+      : undefined;
 
-    if (!dados.numero || !dezenas || dezenas.length !== this.modalidade.dezenasPorJogo) {
-      throw new Error("A API da Caixa retornou um resultado inválido.");
+    if (!Number.isInteger(concurso) || !dezenas || dezenas.length !== this.modalidade.dezenasPorJogo) {
+      throw new Error(`A API ${fonte.nome} retornou um resultado inválido.`);
     }
 
     return {
-      concurso: dados.numero,
+      concurso: concurso as number,
       dezenas: dezenas.sort((a, b) => a - b),
     };
   }
