@@ -19,7 +19,12 @@ const PaginaConta = ({ usuario, children }: Props) => {
   const links = [
     { para: '/', rotulo: 'Produtos' },
     { para: '/assinatura', rotulo: 'Assinatura' },
-    ...(usuario?.admin ? [{ para: '/admin', rotulo: 'Administração' }] : []),
+    ...(usuario?.admin
+      ? [
+          { para: '/admin', rotulo: 'Administração' },
+          { para: '/admin/laboratorio', rotulo: 'Laboratório' },
+        ]
+      : []),
   ];
 
   return (

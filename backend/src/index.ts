@@ -27,6 +27,7 @@ import { DesdobramentoService } from "./services/DesdobramentoService";
 import { EmailService } from "./services/EmailService";
 import { EstatisticasService } from "./services/EstatisticasService";
 import { FechamentoService } from "./services/FechamentoService";
+import { ErroLaboratorio, LaboratorioService, TIPOS_TAREFA, TipoTarefa } from "./services/LaboratorioService";
 import { PlanilhaResultadosService } from "./services/PlanilhaResultadosService";
 import { ResultadosApiService } from "./services/ResultadosApiService";
 import { SimuladorService } from "./services/SimuladorService";
@@ -45,6 +46,7 @@ const emailService = new EmailService();
 const urlAplicacao = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 const minuto = 60 * 1000;
 const estatisticasService = new EstatisticasService();
+const laboratorioService = new LaboratorioService();
 const intervaloSincronizacao = 60 * 60 * 1000;
 const emailDonoJogosLegados = (process.env.EMAIL_DONO_JOGOS_LEGADOS || "emanuelmelofilho@gmail.com").toLowerCase();
 const regexEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -371,6 +373,40 @@ app.delete("/api/admin/usuarios/:id", somenteAdmin, (req, res) => {
   console.log(`Usuário excluído pelo administrador: ${usuario.email}.`);
   return res.status(204).end();
 });
+
+// Laboratório estatístico (motores em Python), só para o administrador. O Node só repassa:
+// anexa os resultados do produto pedido e devolve o que o serviço Python responder.
+const repassarLaboratorio =
+  (acao: (req: express.Request) => Promise<unknown>) => async (req: express.Request, res: Response) => {
+    try {
+      return res.json(await acao(req));
+    } catch (error) {
+      if (error instanceof ErroLaboratorio) return res.status(error.status).json({ error: error.message });
+      console.error("Erro no laboratório estatístico:", error);
+      return res.status(500).json({ error: "Erro ao falar com o laboratório estatístico." });
+    }
+  };
+
+app.get("/api/admin/laboratorio/modalidades", somenteAdmin, repassarLaboratorio(() => laboratorioService.modalidades()));
+
+app.get("/api/admin/laboratorio/tarefas", somenteAdmin, repassarLaboratorio(() => laboratorioService.listarTarefas()));
+
+app.get(
+  "/api/admin/laboratorio/tarefas/:id",
+  somenteAdmin,
+  repassarLaboratorio((req) => laboratorioService.obterTarefa(req.params.id))
+);
+
+app.post(
+  "/api/admin/laboratorio/tarefas",
+  somenteAdmin,
+  repassarLaboratorio(async (req) => {
+    const { tipo, modalidade, parametros } = req.body || {};
+    if (!TIPOS_TAREFA.includes(tipo)) throw new ErroLaboratorio(400, "Tipo de análise inválido.");
+    if (!ehIdModalidade(modalidade)) throw new ErroLaboratorio(400, "Modalidade inválida.");
+    return laboratorioService.criarTarefa(tipo as TipoTarefa, modalidade, parametros ?? {}, contextos[modalidade].resultados);
+  })
+);
 
 // Daqui para baixo as rotas são de um produto e exigem acesso pago a ele.
 // Sem o cabeçalho, vale a Lotofácil, para manter funcionando quem chamava a API antes das outras modalidades.

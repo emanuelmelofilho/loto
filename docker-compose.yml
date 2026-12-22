@@ -17,6 +17,7 @@ services:
       PIX_CHAVE: ${PIX_CHAVE:-}
       PRECO_POR_PRODUTO: ${PRECO_POR_PRODUTO:-3}
       PRECO_COMBO: ${PRECO_COMBO:-6}
+      ANALYTICS_URL: http://analytics:8000
     # O frontend só sobe quando o backend responde (o npm install inicial pode demorar).
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:5000/api/planos"]
@@ -24,6 +25,15 @@ services:
       timeout: 3s
       retries: 5
       start_period: 120s
+
+  # Laboratório estatístico em Python, só para o administrador (o backend repassa as chamadas).
+  analytics:
+    build: ./analytics-python
+    container_name: lotofacil-analytics
+    volumes:
+      - ./analytics-python/app:/app/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: always
 
   frontend:
     build: ./frontend

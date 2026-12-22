@@ -16,6 +16,10 @@ Os resultados ficam em arquivos separados: `backend/db.json` (Lotofácil), `back
 
 Configuração: copie `.env.example` para `.env` na raiz e preencha (SMTP do Gmail com senha de app, chave Pix, URL pública).
 
+## Laboratório estatístico (Python)
+
+O administrador tem a tela **Laboratório** (`/admin/laboratorio`). Nela rodam os motores do serviço `analytics-python`: frequências com inferência bayesiana, backtest robusto com várias sementes e teste de Monte Carlo, otimização dos pesos com Optuna (treino, validação e teste) e simulação financeira. O backend Node só repassa as chamadas, pelas rotas `/api/admin/laboratorio/*`, que são restritas ao administrador. O serviço Python não tem porta publicada. Detalhes em [analytics-python/README.md](analytics-python/README.md).
+
 ## Atualização dos resultados
 
 O backend consulta automaticamente a API oficial da Caixa ao iniciar e a cada hora, um produto de cada vez. Os concursos novos são mesclados ao arquivo do produto, sem duplicação; numa base vazia o progresso é salvo a cada 100 concursos.

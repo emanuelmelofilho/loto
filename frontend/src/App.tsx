@@ -8,6 +8,7 @@ import SelecaoProduto from './pages/SelecaoProduto';
 import ConfirmarEmail from './pages/ConfirmarEmail';
 import Assinatura from './pages/Assinatura';
 import Admin from './pages/Admin';
+import Laboratorio from './pages/Laboratorio';
 import { obterToken } from './auth';
 
 const SomenteVisitante = ({ children }: { children: React.ReactElement }) =>
@@ -23,6 +24,7 @@ function App() {
         <Route path="/" element={<SelecaoProduto />} />
         <Route path="/assinatura" element={<Assinatura />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/admin/laboratorio" element={<Laboratorio />} />
         <Route path="/:modalidade/*" element={<Layout />} />
       </Routes>
     </Router>
