@@ -10,7 +10,7 @@ Os resultados ficam em arquivos separados: `backend/db.json` (Lotofácil), `back
 ## Contas, confirmação e assinatura
 
 - No cadastro a pessoa escolhe os produtos. Um link de confirmação é enviado por e-mail e vale **5 minutos**; depois disso o cadastro e os dados dela são apagados (o backend verifica a cada 30 segundos).
-- Cada produto custa R$ 5/mês e os três juntos R$ 12 (`PRECO_POR_PRODUTO`, `PRECO_COMBO`). O pagamento é por Pix manual: a pessoa vê o valor e a chave em **Assinatura** e coloca o e-mail na mensagem do Pix.
+- Cada produto custa R$ 3/mês, e os três juntos saem por R$ 9 (`PRECO_POR_PRODUTO`, `PRECO_COMBO`). O pagamento é por Pix manual: a pessoa vê o valor e a chave em **Assinatura** e coloca o e-mail na mensagem do Pix.
 - O administrador (`ADMIN_EMAIL`) vê em **Administração** quem pagou, registra os pagamentos (cada um libera 30 dias, somando ao que ainda restar) e pode revogar acessos. A API recusa (`403 SEM_ACESSO`) as rotas de um produto sem acesso ativo.
 - Login, cadastro e confirmação têm limite de tentativas por IP.
 
