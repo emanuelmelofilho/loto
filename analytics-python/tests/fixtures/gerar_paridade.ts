@@ -21,7 +21,16 @@ for (const id of ["lotofacil", "megasena", "quina"] as const) {
     while (jogo.size < m.dezenasPorJogo) { x = (x * 1103515245 + 12345) % 2147483648; jogo.add((x % m.totalNumeros) + 1); }
     jogos.push([...jogo].sort((a, b) => a - b));
   }
+  // Mesmo cálculo com pesos e janelas fora do padrão, como os que o laboratório pode aplicar.
+  const personalizados = { pesoFrequencia: 0.2, pesoTendencia: 0.5, pesoAtraso: 0.3, janelaPerfis: 17, janelaBase: 7 };
+  const simPersonalizado: any = new SimuladorService(m, 100, () => personalizados);
+  const perfisPersonalizados = simPersonalizado.calcularPerfis(ordenados.slice(0, personalizados.janelaPerfis));
   saida[id] = {
+    personalizado: {
+      parametros: personalizados,
+      perfis: perfisPersonalizados.map((p: any) => p.score),
+      jogos: jogos.map((jogo) => simPersonalizado.pontuar(jogo, perfisPersonalizados, ordenados.slice(0, personalizados.janelaBase))),
+    },
     historico,
     perfis: perfis.map((p: any) => ({ numero: p.numero, score: p.score, frequencia: p.frequencia, atraso: p.atraso })),
     jogos: jogos.map((jogo) => ({ jogo, score: sim.pontuar(jogo, perfis, ultimos10) })),

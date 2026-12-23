@@ -1,4 +1,5 @@
 import { Modalidade, moldura, universo } from "../modalidades";
+import { PARAMETROS_PADRAO, ParametrosGerador } from "../parametrosGerador";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
 
 type Candidato = {
@@ -18,7 +19,6 @@ type PerfilNumero = {
 type Mascara = [number, number, number];
 
 export class SimuladorService {
-  private readonly quantidadeConcursosBase = 10;
   private readonly universo: number[];
   private readonly moldura: Set<number>;
   private readonly tamanho: number;
@@ -27,9 +27,11 @@ export class SimuladorService {
   private readonly somaDesvio: number;
 
   // O backtest usa menos candidatos para conseguir simular centenas de concursos em poucos segundos.
+  // Os parâmetros vêm de uma função para que uma troca aplicada pelo laboratório valha na próxima geração.
   constructor(
     private readonly modalidade: Modalidade,
-    private readonly quantidadeCandidatos = 8000
+    private readonly quantidadeCandidatos = 8000,
+    private readonly parametros: () => ParametrosGerador = () => PARAMETROS_PADRAO
   ) {
     const { totalNumeros: n, dezenasPorJogo: k, colunasVolante } = modalidade;
     this.universo = universo(modalidade);
@@ -42,15 +44,15 @@ export class SimuladorService {
   }
 
   gerar(resultados: ResultadoConcurso[], quantidade = 10) {
+    const parametros = this.parametros();
     const ordenados = [...resultados].sort((a, b) => b.concurso - a.concurso);
-    const ultimos10 = ordenados.slice(0, this.quantidadeConcursosBase);
+    const base = ordenados.slice(0, parametros.janelaBase);
 
-    if (ultimos10.length === 0) {
+    if (base.length === 0) {
       throw new Error("Nenhum resultado carregado.");
     }
 
-    const janelaAmpliada = ordenados.slice(0, 30);
-    const perfis = this.calcularPerfis(janelaAmpliada);
+    const perfis = this.calcularPerfis(ordenados.slice(0, parametros.janelaPerfis), parametros);
     const estrategias = ["equilibrada", "quentes", "contraria", "ciclica", "caotica"];
     const candidatosPorChave = new Map<string, Candidato>();
     for (let indice = 0; indice < this.quantidadeCandidatos; indice++) {
@@ -58,7 +60,7 @@ export class SimuladorService {
       const combinacao = this.amostragemPonderada(perfis, estrategia);
       const candidato = {
         combinacao,
-        score: this.pontuar(combinacao, perfis, ultimos10) + Math.random() * 12,
+        score: this.pontuar(combinacao, perfis, base) + Math.random() * 12,
         estrategia,
       };
       const chave = combinacao.join(",");
@@ -71,8 +73,8 @@ export class SimuladorService {
     const jogos = this.selecionarPortfolio(candidatos, quantidade);
 
     return {
-      baseConcursos: ultimos10.map((resultado) => resultado.concurso),
-      totalBase: ultimos10.length,
+      baseConcursos: base.map((resultado) => resultado.concurso),
+      totalBase: base.length,
       estrategia: "ensemble-adaptativo + aleatoriedade-controlada + portfolio-anticorrelacionado",
       melhores: jogos.map((jogo) => ({
         combinacao: jogo.combinacao,
@@ -82,7 +84,7 @@ export class SimuladorService {
     };
   }
 
-  private calcularPerfis(resultados: ResultadoConcurso[]): PerfilNumero[] {
+  private calcularPerfis(resultados: ResultadoConcurso[], parametros = this.parametros()): PerfilNumero[] {
     return this.universo.map((numero) => {
       let frequencia = 0;
       let tendencia = 0;
@@ -103,9 +105,9 @@ export class SimuladorService {
       return {
         numero,
         score:
-          frequenciaNormalizada * 0.45 +
-          tendenciaNormalizada * 0.35 +
-          atrasoControlado * 0.2,
+          frequenciaNormalizada * parametros.pesoFrequencia +
+          tendenciaNormalizada * parametros.pesoTendencia +
+          atrasoControlado * parametros.pesoAtraso,
         frequencia: frequenciaNormalizada,
         atraso: atrasoControlado,
       };

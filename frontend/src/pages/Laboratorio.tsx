@@ -8,6 +8,7 @@ import PaginaConta from '../components/PaginaConta';
 import { Aviso, CabecalhoPagina, Carregando } from '../components/ui';
 import { ResultadoBacktest, ResultadoFrequencias, ResultadoMonteCarlo, ResultadoOtimizacao } from '../components/laboratorio/Resultados';
 import { reais } from '../components/laboratorio/formatos';
+import { AplicarOtimizacao, EstadoProduto, GeradorEmProducao, Parametros } from '../components/laboratorio/ParametrosProducao';
 import { mensagemErro } from '../auth';
 import { useUsuarioAtualizado } from '../assinatura';
 import { IdModalidade, LISTA_MODALIDADES, MODALIDADES } from '../modalidades';
@@ -43,7 +44,7 @@ const ANALISES: { tipo: Tipo; rotulo: string; descricao: string }[] = [
   {
     tipo: 'otimizacao',
     rotulo: 'Otimização (Optuna)',
-    descricao: 'Busca pesos e janelas no treino, escolhe na validação e avalia uma única vez no teste, que a busca nunca viu. Mede quanto do ganho era sobreajuste.',
+    descricao: 'Busca pesos e janelas no treino, escolhe na validação e avalia uma única vez no teste, que a busca nunca viu. Parte dos pesos em uso no site; se o resultado superar a produção no teste, dá para aplicar no gerador dos usuários.',
   },
   {
     tipo: 'montecarlo',
@@ -109,6 +110,12 @@ const Laboratorio = () => {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const temporizador = useRef<number>();
+  const [gerador, setGerador] = useState<{ padrao: Parametros; produtos: Record<IdModalidade, EstadoProduto> } | null>(null);
+
+  const carregarGerador = useCallback(
+    () => axios.get('/api/admin/laboratorio/parametros').then(({ data }) => setGerador(data)).catch(() => undefined),
+    []
+  );
 
   const carregarLista = useCallback(
     () => axios.get('/api/admin/laboratorio/tarefas').then(({ data }) => setTarefas(data.tarefas || [])).catch(() => undefined),
@@ -124,7 +131,8 @@ const Laboratorio = () => {
       })
       .catch((e) => setErro(mensagemErro(e, 'O laboratório estatístico não está respondendo.')));
     carregarLista();
-  }, [carregarLista]);
+    carregarGerador();
+  }, [carregarLista, carregarGerador]);
 
   // Acompanha a tarefa aberta até terminar.
   useEffect(() => {
@@ -187,7 +195,7 @@ const Laboratorio = () => {
         <CabecalhoPagina
           rotulo="Administração"
           titulo="Laboratório estatístico"
-          descricao="Motores em Python para experimentação e validação. O gerador dos usuários continua no Node; aqui ele é testado, otimizado e confrontado com o acaso."
+          descricao="Motores em Python para experimentação e validação. O gerador dos usuários roda no Node; aqui ele é testado e otimizado, e os pesos aprovados voltam para ele."
         />
 
         <div className="mb-4 flex flex-wrap gap-3">
@@ -281,6 +289,8 @@ const Laboratorio = () => {
               </button>
             </form>
 
+            <GeradorEmProducao modalidade={modalidade} estado={gerador?.produtos[modalidade]} padrao={gerador?.padrao} aoMudar={carregarGerador} />
+
             <section className="cartao p-5">
               <h2 className="mb-3 text-sm font-semibold text-slate-900">Execuções recentes</h2>
               {tarefas.length === 0 ? (
@@ -331,7 +341,17 @@ const Laboratorio = () => {
             ) : tipo === 'backtest' ? (
               <ResultadoBacktest r={aberta.resultado} />
             ) : tipo === 'otimizacao' ? (
-              <ResultadoOtimizacao r={aberta.resultado} />
+              <div className="space-y-4">
+                <AplicarOtimizacao
+                  key={aberta.id}
+                  tarefaId={aberta.id}
+                  modalidade={modalidade}
+                  r={aberta.resultado}
+                  emUso={gerador?.produtos[modalidade]?.emUso}
+                  aoAplicar={carregarGerador}
+                />
+                <ResultadoOtimizacao r={aberta.resultado} />
+              </div>
             ) : (
               <ResultadoMonteCarlo r={aberta.resultado} />
             )}

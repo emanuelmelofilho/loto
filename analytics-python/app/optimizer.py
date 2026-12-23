@@ -19,6 +19,8 @@ import optuna
 
 from . import probability
 from .backtesting import Progresso, _sem_progresso, dividir_cronologicamente, historico_necessario, rodar
+from dataclasses import replace
+
 from .generator import ParametrosGerador
 from .modalidades import Modalidade
 from .statistical_tests import comparar_pareado, corrigir
@@ -72,8 +74,10 @@ def otimizar(
     candidatos: int = 600,
     sementes_avaliacao: int = 3,
     semente_base: int = 7,
+    base: ParametrosGerador | None = None,
     progresso: Progresso = _sem_progresso,
 ) -> dict:
+    """`base`: os parâmetros em uso no Node. São a referência da busca e do teste final."""
     # Primeiro alvo precisa de histórico para a maior janela que o Optuna pode sugerir.
     janela_maxima = max(LIMITES["janela_perfis"][1], LIMITES["janela_base"][1], historico_necessario(ParametrosGerador()))
     inicio = max(janela_maxima, matriz.shape[0] - concursos_avaliados)
@@ -96,8 +100,14 @@ def otimizar(
 
     estudo = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=semente_base))
     # A configuração de produção entra como primeira tentativa, para servir de referência na busca.
-    producao = ParametrosGerador(candidatos=candidatos)
-    estudo.enqueue_trial({"u_frequencia": np.exp(-0.45), "u_tendencia": np.exp(-0.35), "u_atraso": np.exp(-0.20),
+    producao = replace(base or ParametrosGerador(), candidatos=candidatos)
+    for nome, (minimo, maximo) in LIMITES.items():
+        if not minimo <= getattr(producao, nome) <= maximo:
+            raise ValueError(f"{nome} da produção ({getattr(producao, nome)}) fora dos limites da busca ({minimo}–{maximo}).")
+    # Pesos somam 1, então u = e^(−peso) reproduz exatamente os pesos de produção em _parametros_do_trial.
+    estudo.enqueue_trial({"u_frequencia": float(np.exp(-producao.peso_frequencia)),
+                          "u_tendencia": float(np.exp(-producao.peso_tendencia)),
+                          "u_atraso": float(np.exp(-producao.peso_atraso)),
                           "janela_perfis": producao.janela_perfis, "janela_base": producao.janela_base})
     estudo.optimize(objetivo, n_trials=tentativas)
 
@@ -129,6 +139,9 @@ def otimizar(
         [testes[k]["pValorT"] for k in ("otimizadoVsEsperado", "producaoVsEsperado", "otimizadoVsProducao")],
     )
     algum = any(c["significativo"] for c in comparacoes)
+    # Só vale levar para o Node se superar a produção no teste, com a correção de Holm.
+    contra_producao = comparacoes[2]
+    supera_producao = bool(contra_producao["significativo"] and media_otim > media_prod)
     progresso(1.0, "Concluído")
 
     def periodo(indices: np.ndarray) -> dict:
@@ -170,6 +183,16 @@ def otimizar(
         "producao": {**_descrever(producao), "excessoTeste": media_prod},
         "testes": testes,
         "comparacoes": comparacoes,
+        "recomendacao": {
+            "aplicar": supera_producao,
+            "pHolmContraProducao": contra_producao["pHolm"],
+            "motivo": (
+                "Os pesos otimizados superaram os de produção no teste, depois da correção de Holm."
+                if supera_producao
+                else "Os pesos otimizados não superaram os de produção no teste com significância estatística. "
+                "Aplicar troca uma configuração por outra que, até onde os dados mostram, rende o mesmo."
+            ),
+        },
         "conclusao": (
             "Alguma comparação no teste é significativa depois da correção de Holm. Antes de levar os pesos "
             "para produção, repita com outro período de teste ou espere novos concursos."

@@ -6,9 +6,20 @@ Laboratório estatístico do SimuLab: motores em Python para experimentação, o
 
 ```
 navegador ──> backend Node (/api/admin/laboratorio/*, somenteAdmin)
-                 │  anexa os resultados do produto pedido
+                 │  anexa os resultados do produto pedido e os parâmetros do gerador em uso
                  └──> analytics (FastAPI, porta 8000, só na rede interna do Docker)
 ```
+
+### Node e Python em conjunto
+
+O gerador dos usuários roda no Node (`backend/src/services/SimuladorService.ts`). Os pesos (frequência, tendência e atraso) e as janelas dele ficam em `parametros-gerador.json`, por produto. Sem esse arquivo, vale o padrão do código (`backend/src/parametrosGerador.ts`: 45/35/20, janelas 30 e 10).
+
+1. A cada tarefa, o Node manda ao Python os parâmetros em uso. O backtest testa exatamente eles, e a otimização os usa como primeira tentativa e como referência no teste final.
+2. A otimização devolve uma `recomendacao`. Ela só recomenda aplicar se os pesos otimizados superarem os de produção no conjunto de teste, com a correção de Holm.
+3. Na tela, **Aplicar no gerador** chama `POST /api/admin/laboratorio/parametros/:produto/aplicar`. O Node busca os números na própria tarefa do Python, não no navegador, e grava a evidência junto. Ele recusa a troca nestes casos:
+   - a otimização comparou com uma configuração que não é mais a atual;
+   - a otimização não teve significância e o administrador não confirmou.
+4. A próxima geração do site já usa os pesos novos. **Restaurar padrão** volta ao do código.
 
 As análises rodam numa fila em memória, **uma por vez** e com prioridade baixa (`nice 10`, uma thread por biblioteca numérica). Em produção, o container tem limite de 450 MB e 0,85 CPU, porque o droplet tem 1 CPU e ~1 GB. O histórico de execuções fica só na memória e se perde quando o serviço reinicia.
 

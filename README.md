@@ -18,7 +18,9 @@ Configuração: copie `.env.example` para `.env` na raiz e preencha (SMTP do Gma
 
 ## Laboratório estatístico (Python)
 
-O administrador tem a tela **Laboratório** (`/admin/laboratorio`). Nela rodam os motores do serviço `analytics-python`: frequências com inferência bayesiana, backtest robusto com várias sementes e teste de Monte Carlo, otimização dos pesos com Optuna (treino, validação e teste) e simulação financeira. O backend Node só repassa as chamadas, pelas rotas `/api/admin/laboratorio/*`, que são restritas ao administrador. O serviço Python não tem porta publicada. Detalhes em [analytics-python/README.md](analytics-python/README.md).
+O administrador tem a tela **Laboratório** (`/admin/laboratorio`). Nela rodam os motores do serviço `analytics-python`: frequências com inferência bayesiana, backtest robusto com várias sementes e teste de Monte Carlo, otimização dos pesos com Optuna (treino, validação e teste) e simulação financeira. O backend Node só repassa as chamadas, pelas rotas `/api/admin/laboratorio/*`, que são restritas ao administrador. O serviço Python não tem porta publicada.
+
+Os dois trabalham em conjunto: o Node gera os jogos com os pesos guardados em `parametros-gerador.json` (por produto; sem o arquivo, vale o padrão do código). O Python testa e otimiza a partir desses pesos, e o administrador pode aplicar no gerador do site uma otimização que tenha superado a produção no teste. Detalhes em [analytics-python/README.md](analytics-python/README.md).
 
 ## Atualização dos resultados
 

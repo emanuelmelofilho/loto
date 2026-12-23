@@ -45,6 +45,29 @@ def test_score_igual_ao_typescript(id_modalidade):
 
 
 @pytest.mark.parametrize("id_modalidade", list(MODALIDADES))
+def test_parametros_personalizados_iguais_ao_typescript(id_modalidade):
+    """Pesos e janelas aplicados pelo laboratório no Node têm o mesmo efeito no Python."""
+    modalidade = MODALIDADES[id_modalidade]
+    referencia = PARIDADE[id_modalidade]
+    p = referencia["personalizado"]["parametros"]
+    parametros = ParametrosGerador(
+        peso_frequencia=p["pesoFrequencia"], peso_tendencia=p["pesoTendencia"], peso_atraso=p["pesoAtraso"],
+        janela_perfis=p["janelaPerfis"], janela_base=p["janelaBase"],
+    )
+    _, matriz = matriz_resultados(referencia["historico"], modalidade)
+    gerador = Gerador(modalidade, parametros)
+    recentes = matriz[::-1]
+    perfis = gerador.calcular_perfis(recentes[: parametros.janela_perfis])
+    np.testing.assert_allclose(perfis.score, referencia["personalizado"]["perfis"], rtol=0, atol=1e-12)
+
+    jogos = np.zeros((len(referencia["jogos"]), modalidade.total_numeros), dtype=bool)
+    for linha, item in enumerate(referencia["jogos"]):
+        jogos[linha, np.array(item["jogo"]) - 1] = True
+    scores = gerador.pontuar(jogos, perfis, recentes[0])
+    np.testing.assert_allclose(scores, referencia["personalizado"]["jogos"], rtol=0, atol=1e-9)
+
+
+@pytest.mark.parametrize("id_modalidade", list(MODALIDADES))
 def test_carteira_valida_e_diversificada(id_modalidade):
     modalidade = MODALIDADES[id_modalidade]
     _, matriz = matriz_resultados(PARIDADE[id_modalidade]["historico"], modalidade)

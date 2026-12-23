@@ -1,5 +1,6 @@
 import { Modalidade, combinacoes, universo } from "../modalidades";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
+import { PARAMETROS_PADRAO, ParametrosGerador, historicoNecessario } from "../parametrosGerador";
 import { SimuladorService } from "./SimuladorService";
 
 type Desempenho = {
@@ -14,31 +15,34 @@ type OpcoesBacktest = {
   jogosPorConcurso: number;
 };
 
-const JANELA_HISTORICO = 30;
-
 export class BacktestService {
   // Menos candidatos que o gerador da tela: a seleção final é a mesma, só com uma busca mais curta.
   private readonly simulador: SimuladorService;
   private readonly universo: number[];
 
-  constructor(private readonly modalidade: Modalidade) {
-    this.simulador = new SimuladorService(modalidade, 1500);
+  constructor(
+    private readonly modalidade: Modalidade,
+    private readonly parametros: () => ParametrosGerador = () => PARAMETROS_PADRAO
+  ) {
+    this.simulador = new SimuladorService(modalidade, 1500, parametros);
     this.universo = universo(modalidade);
   }
 
   executar(resultados: ResultadoConcurso[], { concursos, jogosPorConcurso }: OpcoesBacktest) {
+    // Histórico que o gerador consulta antes de cada alvo, conforme os parâmetros em uso.
+    const janelaHistorico = historicoNecessario(this.parametros());
     const ordenados = [...resultados].sort((a, b) => a.concurso - b.concurso);
-    const inicio = Math.max(JANELA_HISTORICO, ordenados.length - concursos);
+    const inicio = Math.max(janelaHistorico, ordenados.length - concursos);
     const alvos = ordenados.slice(inicio);
     if (alvos.length === 0) {
-      throw new Error(`São necessários pelo menos ${JANELA_HISTORICO + 1} concursos para o backtest.`);
+      throw new Error(`São necessários pelo menos ${janelaHistorico + 1} concursos para o backtest.`);
     }
 
     const acertosGerador: number[][] = [];
     const acertosAleatorio: number[][] = [];
     const porConcurso = alvos.map((alvo, indice) => {
       // O gerador só enxerga concursos anteriores ao alvo, como aconteceria de verdade.
-      const historico = ordenados.slice(inicio + indice - JANELA_HISTORICO, inicio + indice);
+      const historico = ordenados.slice(inicio + indice - janelaHistorico, inicio + indice);
       const sorteadas = new Set(alvo.dezenas);
       const contar = (jogo: number[]) => jogo.filter((numero) => sorteadas.has(numero)).length;
 

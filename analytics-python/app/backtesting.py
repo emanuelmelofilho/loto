@@ -17,6 +17,8 @@ from typing import Callable
 import numpy as np
 
 from . import monte_carlo, probability
+from dataclasses import replace
+
 from .generator import Gerador, ParametrosGerador
 from .modalidades import Modalidade
 from .statistical_tests import _f, comparar_pareado, corrigir, intervalo_bootstrap
@@ -235,13 +237,17 @@ def backtest_completo(
     jogos_por_concurso: int = 10,
     sementes: int = 5,
     candidatos: int | None = None,
+    base: ParametrosGerador | None = None,
     blocos: int = 4,
     simulacoes_monte_carlo: int = 2000,
     premios: dict[int, float] | None = None,
     semente_base: int = 20240101,
     progresso: Progresso = _sem_progresso,
 ) -> dict:
-    parametros = ParametrosGerador() if candidatos is None else ParametrosGerador(candidatos=candidatos)
+    # `base`: os parâmetros em uso no Node (pesos e janelas); sem ela, o padrão do código.
+    parametros = base or ParametrosGerador()
+    if candidatos is not None:
+        parametros = replace(parametros, candidatos=candidatos)
     alvos = escolher_alvos(matriz, concursos_avaliados, parametros)
     if len(alvos) < 10:
         raise ValueError("Histórico insuficiente para o backtest.")

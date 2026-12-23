@@ -1,3 +1,4 @@
+import { ParametrosGerador } from "../parametrosGerador";
 import { ResultadoConcurso } from "../types/ResultadoConcurso";
 
 // Cliente do serviço Python (analytics-python), que só responde na rede interna do Docker.
@@ -20,10 +21,18 @@ export class LaboratorioService {
     return this.chamar("GET", "/modalidades");
   }
 
-  async criarTarefa(tipo: TipoTarefa, modalidade: string, parametros: unknown, resultados: ResultadoConcurso[]) {
+  // `producao`: os parâmetros que o gerador do Node usa agora. O backtest e a otimização partem deles,
+  // para que o laboratório teste exatamente o que os usuários recebem.
+  async criarTarefa(
+    tipo: TipoTarefa,
+    modalidade: string,
+    parametros: unknown,
+    resultados: ResultadoConcurso[],
+    producao: ParametrosGerador
+  ) {
     // A simulação financeira não depende do histórico: não vale mandar milhares de concursos.
     const enviados = tipo === "montecarlo" ? [] : resultados;
-    return this.chamar("POST", "/tarefas", { tipo, modalidade, parametros, resultados: enviados });
+    return this.chamar("POST", "/tarefas", { tipo, modalidade, parametros, resultados: enviados, producao });
   }
 
   async listarTarefas() {

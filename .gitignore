@@ -3,3 +3,5 @@ dist/
 .DS_Store
 .git-incomplete/
 .env
+backend/parametros-gerador.json
+backend/parametros-gerador.json.tmp

@@ -16,6 +16,8 @@ import {
 } from "./acesso";
 import { IdModalidade, MODALIDADES, MODALIDADE_PADRAO, Modalidade, ehIdModalidade, validarCombinacao } from "./modalidades";
 import { ResultadosRepository } from "./repositories/ResultadosRepository";
+import { ParametrosGeradorRepository } from "./repositories/ParametrosGeradorRepository";
+import { PARAMETROS_PADRAO, ParametrosGerador, validarParametros } from "./parametrosGerador";
 import { JogosAcompanhadosRepository } from "./repositories/JogosAcompanhadosRepository";
 import { UsuariosRepository } from "./repositories/UsuariosRepository";
 import { criarMiddlewareAutenticacao, somenteAdmin } from "./middlewares/autenticar";
@@ -40,6 +42,8 @@ const upload = multer({ dest: "uploads/" });
 
 const jogosAcompanhadosRepository = new JogosAcompanhadosRepository("./jogos-acompanhados.json");
 const usuariosRepository = new UsuariosRepository("./usuarios.json");
+// Pesos e janelas do gerador por produto, trocados pelo laboratório. Sem o arquivo, vale o padrão.
+const parametrosGeradorRepository = new ParametrosGeradorRepository("./parametros-gerador.json");
 const authService = new AuthService("./.auth-secret");
 const autenticar = criarMiddlewareAutenticacao(authService, usuariosRepository);
 const emailService = new EmailService();
@@ -70,18 +74,19 @@ type ContextoModalidade = {
 
 function criarContexto(modalidade: Modalidade): ContextoModalidade {
   const repositorio = new ResultadosRepository(modalidade.arquivoResultados, modalidade.dezenasPorJogo);
+  const parametros = () => parametrosGeradorRepository.obter(modalidade.id);
   return {
     modalidade,
     repositorio,
     resultados: repositorio.listar(),
     sincronizacaoEmAndamento: false,
     analise: new AnaliseCombinacaoService(modalidade),
-    backtest: new BacktestService(modalidade),
+    backtest: new BacktestService(modalidade, parametros),
     desdobramento: new DesdobramentoService(modalidade),
     fechamento: new FechamentoService(modalidade),
     planilha: new PlanilhaResultadosService(modalidade.dezenasPorJogo),
     resultadosApi: new ResultadosApiService(modalidade),
-    simulador: new SimuladorService(modalidade),
+    simulador: new SimuladorService(modalidade, 8000, parametros),
   };
 }
 
@@ -404,9 +409,90 @@ app.post(
     const { tipo, modalidade, parametros } = req.body || {};
     if (!TIPOS_TAREFA.includes(tipo)) throw new ErroLaboratorio(400, "Tipo de análise inválido.");
     if (!ehIdModalidade(modalidade)) throw new ErroLaboratorio(400, "Modalidade inválida.");
-    return laboratorioService.criarTarefa(tipo as TipoTarefa, modalidade, parametros ?? {}, contextos[modalidade].resultados);
+    return laboratorioService.criarTarefa(
+      tipo as TipoTarefa,
+      modalidade,
+      parametros ?? {},
+      contextos[modalidade].resultados,
+      parametrosGeradorRepository.obter(modalidade)
+    );
   })
 );
+
+// Parâmetros que o gerador do Node usa em cada produto, com o histórico de trocas.
+app.get("/api/admin/laboratorio/parametros", somenteAdmin, (_req, res) => {
+  const produtos = Object.fromEntries(
+    Object.values(MODALIDADES).map(({ id }) => [
+      id,
+      { emUso: parametrosGeradorRepository.obter(id), ...parametrosGeradorRepository.registro(id) },
+    ])
+  );
+  return res.json({ padrao: PARAMETROS_PADRAO, produtos });
+});
+
+const mesmosParametros = (a: ParametrosGerador, b: ParametrosGerador) =>
+  a.janelaPerfis === b.janelaPerfis &&
+  a.janelaBase === b.janelaBase &&
+  (["pesoFrequencia", "pesoTendencia", "pesoAtraso"] as const).every((chave) => Math.abs(a[chave] - b[chave]) < 1e-3);
+
+// Leva para o gerador do Node os pesos escolhidos numa otimização do laboratório. Os números vêm
+// da própria tarefa no serviço Python, não do navegador, e a evidência fica registrada.
+app.post(
+  "/api/admin/laboratorio/parametros/:modalidade/aplicar",
+  somenteAdmin,
+  repassarLaboratorio(async (req) => {
+    const { modalidade } = req.params;
+    const { tarefaId, confirmarSemEvidencia } = req.body || {};
+    if (!ehIdModalidade(modalidade)) throw new ErroLaboratorio(400, "Modalidade inválida.");
+    if (typeof tarefaId !== "string" || !tarefaId) throw new ErroLaboratorio(400, "Informe a otimização a aplicar.");
+
+    const tarefa: any = await laboratorioService.obterTarefa(tarefaId);
+    if (tarefa.tipo !== "otimizacao" || tarefa.status !== "concluida" || !tarefa.resultado?.escolhido) {
+      throw new ErroLaboratorio(400, "Só dá para aplicar uma otimização concluída.");
+    }
+    if (tarefa.modalidade !== modalidade) throw new ErroLaboratorio(400, "Essa otimização é de outro produto.");
+
+    const r = tarefa.resultado;
+    const emUso = parametrosGeradorRepository.obter(modalidade);
+    const comparadoCom: ParametrosGerador = r.producao;
+    if (!mesmosParametros(comparadoCom, emUso)) {
+      throw new ErroLaboratorio(
+        409,
+        "Os parâmetros em uso mudaram depois dessa otimização, então o teste dela comparou com outra configuração. Rode a otimização de novo."
+      );
+    }
+    const recomendada = Boolean(r.recomendacao?.aplicar);
+    if (!recomendada && confirmarSemEvidencia !== true) {
+      throw new ErroLaboratorio(
+        409,
+        "Essa otimização não superou a produção no teste com significância. Confirme para aplicar mesmo assim."
+      );
+    }
+
+    const { pesoFrequencia, pesoTendencia, pesoAtraso, janelaPerfis, janelaBase } = r.escolhido;
+    const validado = validarParametros({ pesoFrequencia, pesoTendencia, pesoAtraso, janelaPerfis, janelaBase });
+    if ("erro" in validado) throw new ErroLaboratorio(400, `A otimização trouxe parâmetros inválidos: ${validado.erro}`);
+
+    const registro = parametrosGeradorRepository.aplicar(modalidade, validado.parametros, "otimizacao", {
+      tarefaId,
+      periodoTeste: r.periodos.teste,
+      excessoTeste: r.escolhido.excessoTeste,
+      excessoTesteAnterior: r.producao.excessoTeste,
+      pValorHolm: r.recomendacao?.pHolmContraProducao ?? null,
+      significativo: recomendada,
+    });
+    console.log(`Parâmetros do gerador (${modalidade}) trocados pela otimização ${tarefaId}.`);
+    return { registro };
+  })
+);
+
+app.post("/api/admin/laboratorio/parametros/:modalidade/restaurar", somenteAdmin, (req, res) => {
+  const { modalidade } = req.params;
+  if (!ehIdModalidade(modalidade)) return res.status(400).json({ error: "Modalidade inválida." });
+  const registro = parametrosGeradorRepository.aplicar(modalidade, PARAMETROS_PADRAO, "padrao");
+  console.log(`Parâmetros do gerador (${modalidade}) restaurados ao padrão.`);
+  return res.json({ registro });
+});
 
 // Daqui para baixo as rotas são de um produto e exigem acesso pago a ele.
 // Sem o cabeçalho, vale a Lotofácil, para manter funcionando quem chamava a API antes das outras modalidades.

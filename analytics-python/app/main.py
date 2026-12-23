@@ -9,9 +9,10 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from . import backtesting, bayesian, monte_carlo, optimizer, probability, statistical_tests
-from .generator import CANDIDATOS_BACKTEST, CANDIDATOS_PRODUCAO, matriz_resultados
+from .generator import CANDIDATOS_BACKTEST, CANDIDATOS_PRODUCAO, ParametrosGerador, matriz_resultados
 from .jobs import Fila, FilaCheia
 from .modalidades import MODALIDADES, obter
+from .optimizer import LIMITES
 
 app = FastAPI(title="SimuLab Analytics", version="1.0.0")
 fila = Fila()
@@ -73,11 +74,34 @@ class ParamsMonteCarlo(BaseModel):
         return _validar_premios(premios)
 
 
+class ParamsProducao(BaseModel):
+    """Pesos e janelas em uso no gerador do Node, enviados pelo backend a cada tarefa."""
+
+    pesoFrequencia: float = Field(ge=0)
+    pesoTendencia: float = Field(ge=0)
+    pesoAtraso: float = Field(ge=0)
+    janelaPerfis: int = Field(ge=LIMITES["janela_perfis"][0], le=LIMITES["janela_perfis"][1])
+    janelaBase: int = Field(ge=LIMITES["janela_base"][0], le=LIMITES["janela_base"][1])
+
+    def como_gerador(self) -> ParametrosGerador:
+        total = self.pesoFrequencia + self.pesoTendencia + self.pesoAtraso
+        if total <= 0:
+            raise ValueError("Ao menos um peso de produção precisa ser maior que zero.")
+        return ParametrosGerador(
+            peso_frequencia=self.pesoFrequencia / total,
+            peso_tendencia=self.pesoTendencia / total,
+            peso_atraso=self.pesoAtraso / total,
+            janela_perfis=self.janelaPerfis,
+            janela_base=self.janelaBase,
+        )
+
+
 class PedidoTarefa(BaseModel):
     tipo: Literal["frequencias", "backtest", "otimizacao", "montecarlo"]
     modalidade: str
     resultados: list[Resultado] = Field(default_factory=list)
     parametros: dict = Field(default_factory=dict)
+    producao: ParamsProducao | None = None
 
 
 @app.get("/saude")
@@ -130,6 +154,11 @@ def criar_tarefa(pedido: PedidoTarefa) -> dict:
                 detalhes.append(f"{campo}: {item['msg']}")
         raise HTTPException(422, "Parâmetros inválidos: " + "; ".join(detalhes) + ".") from erro
 
+    try:
+        base = pedido.producao.como_gerador() if pedido.producao else ParametrosGerador()
+    except ValueError as erro:
+        raise HTTPException(400, str(erro)) from erro
+
     if pedido.tipo != "montecarlo":
         if not pedido.resultados:
             raise HTTPException(400, "Nenhum resultado enviado.")
@@ -164,6 +193,7 @@ def criar_tarefa(pedido: PedidoTarefa) -> dict:
                 jogos_por_concurso=params.jogosPorConcurso,
                 sementes=params.sementes,
                 candidatos=CANDIDATOS_PRODUCAO if params.configuracaoProducao else CANDIDATOS_BACKTEST,
+                base=base,
                 blocos=params.blocos,
                 simulacoes_monte_carlo=params.simulacoesMonteCarlo,
                 premios=params.premios,
@@ -180,6 +210,7 @@ def criar_tarefa(pedido: PedidoTarefa) -> dict:
                 jogos_por_concurso=params.jogosPorConcurso,
                 candidatos=params.candidatos,
                 sementes_avaliacao=params.sementesAvaliacao,
+                base=base,
                 progresso=progresso,
             )
         progresso(0.1, "Simulando")

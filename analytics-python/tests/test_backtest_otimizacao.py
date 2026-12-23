@@ -79,6 +79,21 @@ def test_otimizacao_pequena():
     assert resultado["historico"][0]["excessoTreino"] == resultado["producaoNoTreino"]
 
 
+def test_otimizacao_parte_da_producao_enviada():
+    """A primeira tentativa e a referência do teste são os parâmetros em uso no Node, não o padrão."""
+    modalidade = MODALIDADES["quina"]
+    concursos, matriz = historico_justo(modalidade, 260, 6)
+    base = ParametrosGerador(peso_frequencia=0.1, peso_tendencia=0.6, peso_atraso=0.3, janela_perfis=20, janela_base=8)
+    resultado = optimizer.otimizar(
+        modalidade, matriz, concursos, concursos_avaliados=150, tentativas=5, finalistas=2,
+        jogos_por_concurso=2, candidatos=100, sementes_avaliacao=1, base=base,
+    )
+    producao = resultado["producao"]
+    assert (producao["pesoFrequencia"], producao["pesoTendencia"], producao["pesoAtraso"]) == (0.1, 0.6, 0.3)
+    assert (producao["janelaPerfis"], producao["janelaBase"]) == (20, 8)
+    assert resultado["recomendacao"]["aplicar"] in (True, False)
+
+
 # ---------------------------------------------------------------- API
 
 
